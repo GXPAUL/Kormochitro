@@ -1,40 +1,47 @@
-# Project map
+# Kormochitro project map — v0.2
 
-This is a no-build-tools static web application. It can be deployed as-is from the repository root.
+Kormochitro is a static frontend deployed from the repository root. It uses Supabase Auth and Postgres for connected accounts and shared class workspaces.
 
 ```text
-kormochitro-prototype/
-├── index.html                  # App entry point
-├── assets/
-│   └── styles.css              # Responsive dashboard and auth styling
+├── index.html
+├── assets/styles.css                 # Responsive UI
 ├── src/
-│   ├── app.js                  # UI templates, navigation, event handling and CSV export/import
-│   ├── data.js                 # Task templates, demo identities and seeded sample data
-│   ├── engine.js               # Business rules: planning, skills, workload, reviews, attention, reports
-│   └── store.js                # LocalStorage persistence and demo session
+│   ├── app.js                        # Screens, navigation and action handlers
+│   ├── data.js                       # Templates and demo sample data
+│   ├── engine.js                     # Planning, skill scoring, reviews and reports
+│   ├── store.js                      # Local demo state + current workspace mode
+│   ├── supabase-client.js            # Project URL + browser publishable key
+│   └── cloud.js                      # Supabase reads, Auth and checked RPC calls
 ├── supabase/
-│   └── schema.sql              # Starter schema for a future shared backend; RLS policies still need designing
+│   ├── migrations/202612080001_connected_mvp.sql
+│   ├── functions/login-by-id/index.ts
+│   └── config.toml
 ├── tests/
-│   └── engine.test.mjs         # Automated business-rule tests
-├── README.md
-├── DEPLOYMENT.md
-├── PROJECT_MAP.md
+│   ├── engine.test.mjs
+│   └── cloud-contract.test.mjs
+├── SUPABASE_SETUP.md
 └── package.json
 ```
 
 ## Where to edit
 
-- Change assignment templates in `src/data.js` (`TEMPLATES`).
-- Change scoring, task allocation and review outcomes in `src/engine.js`.
-- Change screens and event handlers in `src/app.js`.
-- Change visual design and responsive layout in `assets/styles.css`.
-- Change seeded demo users/projects/tasks in `createDemoState()` in `src/data.js`.
-- A future database integration should replace `src/store.js` with an adapter/API layer and move privileged checks into server-side database functions and row-level security policies.
+- Screens and form/event handlers: `src/app.js`.
+- Supabase client initialization: `src/supabase-client.js`.
+- Shared queries, Auth helpers and RPC calls: `src/cloud.js`.
+- Assignment templates and demo identities: `src/data.js`.
+- Planning, auto-assignment, workload, attention, reviews and reports: `src/engine.js`.
+- Browser-only demo persistence: `src/store.js`.
+- Database structure, RLS policies and server-side write rules: `supabase/migrations/202612080001_connected_mvp.sql`.
+- Student-ID login email resolution: `supabase/functions/login-by-id/index.ts`.
 
-## Current storage contract
+## Workspace model
 
-The UI uses a single in-memory state shape persisted to `localStorage` under `kormochitro.prototype.v1`:
+The UI uses a shared in-memory shape with `users`, `assignments`, `projects`, `tasks`, `progress`, `reviews`, `audit` and `sessionUserId`. In demo mode it is backed by localStorage. In connected mode it is rebuilt from Supabase queries and mutations are sent through RLS-protected table operations or checked Postgres functions.
 
-`users`, `assignments`, `projects`, `tasks`, `progress`, `reviews`, `audit`, and `sessionUserId`.
+## Important security boundary
 
-The future backend SQL is a separate starter and is not wired to this prototype yet.
+Only the Supabase publishable key belongs in `src/supabase-client.js`. Secret keys must remain in Supabase's Edge Function environment. The migration must be applied before connected accounts are used. Teacher accounts are promoted manually after identity verification; public registration always creates Students.
+
+## Deployment
+
+GitHub Pages tests the repository-root source and deploys only `index.html`, `assets/` and `src/`. Database migrations and Edge Functions are deployed separately to Supabase.

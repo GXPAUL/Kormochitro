@@ -25,20 +25,17 @@ Add that same URL to the allowed redirect URLs. Keep email confirmation enabled 
 
 The browser can sign in directly with email. Student ID sign-in uses the `login-by-id` Edge Function so the email lookup stays server-side.
 
-On a computer with the Supabase CLI installed:
+On a computer with Node.js and the Supabase CLI available, open a terminal in the downloaded project folder and run:
 
 ```bash
-supabase login
-supabase link --project-ref vhenijjxfsilpypaulip
-supabase secrets set SUPABASE_PUBLISHABLE_KEY="YOUR_sb_publishable_KEY"
-supabase functions deploy login-by-id
+npx supabase login
+npx supabase link --project-ref vhenijjxfsilpypaulip
+npx supabase functions deploy login-by-id
 ```
 
-Replace the placeholder with the project's publishable key. This key is public by design, but setting it as a function secret keeps deployment configuration in one place.
+Current Supabase Edge Function runtimes inject the project's URL and named API-key dictionaries automatically. The function reads the default publishable key from `SUPABASE_PUBLISHABLE_KEYS` and the default secret key from `SUPABASE_SECRET_KEYS`; older single-key environment variables are supported as fallbacks. **Do not add a secret key to the repository, browser code, or this chat.** If the project has no default secret key, create one in **Project Settings → API Keys** and let Supabase expose it to Edge Functions. Secret keys bypass RLS and must stay server-side.
 
-The function also needs server-side access to the project using `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY`. Supabase supplies the service-role environment variable in its Edge Function runtime on standard projects. If your project uses the newer secret-key variable instead, add it under **Project Settings → Edge Functions → Secrets** as `SUPABASE_SECRET_KEY`. Do not disclose that value to anyone or commit it to GitHub.
-
-`supabase/config.toml` disables JWT verification only for this login endpoint because users do not have a session before signing in. The function has a basic per-IP/per-identifier throttle; add a gateway/WAF or CAPTCHA rate limit before using it as a public production login service.
+The student-ID endpoint is intentionally unauthenticated before sign-in, so `supabase/config.toml` disables JWT verification only for this function. Its in-memory throttle is a basic first layer; put a gateway/WAF or CAPTCHA-based rate limit in front of it before opening registration widely.
 
 ## 4. Approve the teacher account
 
@@ -67,7 +64,7 @@ Use two separate browser profiles (or one normal and one private window):
 
 The database enforces the team-size cap, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and the teacher/student read boundaries. If any step fails, stop before putting real class data in the project and inspect the Supabase Logs for the failing request.
 
-## 6. Current v0.2 boundaries
+## 6. Current v.0.2 boundaries
 
 - CSV roster import remains demo-only; use student self-registration and assignment join codes for the connected workflow.
 - Evidence is currently stored as a text/link reference. File uploads are not enabled in this release.

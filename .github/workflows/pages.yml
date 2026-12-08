@@ -14,64 +14,21 @@ concurrency:
 
 jobs:
   test:
-    name: Run app and business-rule tests
+    name: Run application tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
-      - name: Rebuild source archive
-        run: cat source/chunks/00.b64 source/chunks/01.b64 source/chunks/02.b64 source/chunks/03.b64 source/chunks/04.b64 source/chunks/05.b64 source/chunks/06.b64 source/chunks/07.b64 source/chunks/08a.b64 source/chunks/08b-0.b64 source/chunks/08b-1.b64 source/chunks/08b-2.b64 source/chunks/08b-3.b64 source/chunks/09-0.b64 source/chunks/09-1.b64 source/chunks/09-2.b64 source/chunks/09-3.b64 source/chunks/09-4.b64 | base64 -d > /tmp/kormochitro-source.zip
-      - name: Verify and extract source
-        run: |
-          unzip -t /tmp/kormochitro-source.zip
-          unzip -q /tmp/kormochitro-source.zip -d app
-      - name: Run automated tests and syntax checks
-        working-directory: app
-        run: npm test && npm run check
-
-  materialize-source:
-    name: Add browsable application source
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out main
-        uses: actions/checkout@v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          ref: main
-          fetch-depth: 0
-      - name: Rebuild and extract source archive
-        run: |
-          cat source/chunks/00.b64 source/chunks/01.b64 source/chunks/02.b64 source/chunks/03.b64 source/chunks/04.b64 source/chunks/05.b64 source/chunks/06.b64 source/chunks/07.b64 source/chunks/08a.b64 source/chunks/08b-0.b64 source/chunks/08b-1.b64 source/chunks/08b-2.b64 source/chunks/08b-3.b64 source/chunks/09-0.b64 source/chunks/09-1.b64 source/chunks/09-2.b64 source/chunks/09-3.b64 source/chunks/09-4.b64 | base64 -d > /tmp/kormochitro-source.zip
-          unzip -q /tmp/kormochitro-source.zip -d /tmp/kormochitro-app
-      - name: Commit normal source files
-        run: |
-          cp -R /tmp/kormochitro-app/assets .
-          cp -R /tmp/kormochitro-app/src .
-          cp -R /tmp/kormochitro-app/supabase .
-          cp -R /tmp/kormochitro-app/tests .
-          cp /tmp/kormochitro-app/index.html .
-          cp /tmp/kormochitro-app/package.json .
-          cp /tmp/kormochitro-app/.nojekyll .
-          cp /tmp/kormochitro-app/README.md .
-          cp /tmp/kormochitro-app/DEPLOYMENT.md .
-          cp /tmp/kormochitro-app/PROJECT_MAP.md .
-          cp /tmp/kormochitro-app/SESSION_HANDOFF.md .
-          cp /tmp/kormochitro-app/SUPABASE_SETUP.md .
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html assets src supabase tests package.json .nojekyll README.md DEPLOYMENT.md PROJECT_MAP.md SESSION_HANDOFF.md SUPABASE_SETUP.md
-          if git diff --cached --quiet; then
-            echo "Source files are already up to date."
-          else
-            git commit -m "build: materialize v0.2 connected MVP source [skip ci]"
-            git push origin HEAD:main
-          fi
+          node-version: 22
+      - name: Run automated tests and syntax checks
+        run: npm test && npm run check
 
   deploy:
     name: Publish static app
-    needs: [test, materialize-source]
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -83,14 +40,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
-      - name: Rebuild source archive
-        run: cat source/chunks/00.b64 source/chunks/01.b64 source/chunks/02.b64 source/chunks/03.b64 source/chunks/04.b64 source/chunks/05.b64 source/chunks/06.b64 source/chunks/07.b64 source/chunks/08a.b64 source/chunks/08b-0.b64 source/chunks/08b-1.b64 source/chunks/08b-2.b64 source/chunks/08b-3.b64 source/chunks/09-0.b64 source/chunks/09-1.b64 source/chunks/09-2.b64 source/chunks/09-3.b64 source/chunks/09-4.b64 | base64 -d > /tmp/kormochitro-source.zip
-      - name: Extract site
-        run: unzip -q /tmp/kormochitro-source.zip -d site
       - name: Configure Pages
         uses: actions/configure-pages@v6.0.0
-        with:
-          enablement: true
+      - name: Prepare site artifact
+        run: |
+          rm -rf site
+          mkdir -p site
+          cp index.html .nojekyll site/
+          cp -R assets src site/
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5.0.0
         with:
