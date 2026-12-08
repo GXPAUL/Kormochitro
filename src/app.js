@@ -1,0 +1,457 @@
+import { TASK_TYPES, TEMPLATE_LABELS } from "./data.js";
+import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid } from "./store.js";
+import {
+  todayISO, nowISO, addDays, fmtDate, fmtDateTime, hoursForUser, fullName, shortName,
+  getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
+  joinTeam, generatePlan, rebalancePlan, autoAssign, effortShare, releaseTask, logProgress, submitTask,
+  reviewQueue, castVote, teacherDecision, attentionItems, portfolioForUser, teamCompletion,
+  tasksForProject, assignmentForProject, membersForProject, projectForTask, taskVotes,
+  progressForTask, reportRows
+} from "./engine.js";
+
+const app = document.querySelector("#app");
+const ui = { page: "", authMode: "login", joinAssignmentId: "", selectedAssignmentId: "", selectedTeamId: "", statusFilter: "ALL", toastTimer: null };
+
+const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
+const statusLabel = status => ({ PENDING: "Pending", IN_PROGRESS: "In progress", IN_REVIEW: "In review", COMPLETED: "Completed" }[status] || status);
+const statusClass = status => `status-${String(status || "pending").toLowerCase()}`;
+const formatHours = n => `${Number(n || 0).toFixed(Number(n || 0) % 1 ? 1 : 0)}h`;
+const badge = (text, cls = "neutral") => `<span class="badge ${cls}">${esc(text)}</span>`;
+const empty = (title, copy) => `<div class="empty-state"><div class="empty-icon">◇</div><h3>${esc(title)}</h3><p>${esc(copy)}</p></div>`;
+const userById = (s, id) => s.users.find(x => x.id === id);
+const userProjects = (s, user) => getUserProjects(s, user.id);
+const ownTasks = (s, user) => s.tasks.filter(t => t.assigneeId === user.id);
+const teacherAssignments = (s, user) => s.assignments.filter(a => a.teacherId === user.id);
+const activeProjectId = (s, user) => userProjects(s, user)[0]?.id || "";
+
+function toast(message, type = "success") {
+  const region = document.querySelector("#toast-region");
+  if (!region) return;
+  region.innerHTML = `<div class="toast ${type}">${esc(message)}</div>`;
+  clearTimeout(ui.toastTimer);
+  ui.toastTimer = setTimeout(() => { region.innerHTML = ""; }, 3200);
+}
+function go(page) { ui.page = page; ui.selectedTeamId = ""; render(); }
+function currentUser() { return getCurrentUser(); }
+function selectedAssignment(s, user) {
+  const list = user.role === "TEACHER" ? teacherAssignments(s, user) : getUserAssignments(s, user.id);
+  if (!list.length) return null;
+  return list.find(a => a.id === ui.selectedAssignmentId) || list.slice().sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))[0];
+}
+function selectedProject(s, user) {
+  const projects = user.role === "TEACHER"
+    ? s.projects.filter(p => teacherAssignments(s, user).some(a => a.id === p.assignmentId))
+    : userProjects(s, user);
+  return projects.find(p => p.id === ui.selectedTeamId) || projects[0] || null;
+}
+
+function render() {
+  const s = loadState();
+  const user = currentUser();
+  if (!user) { app.innerHTML = renderAuth(s); return; }
+  const pages = user.role === "TEACHER"
+    ? ["Assignments", "Attention", "Teams", "Presentation", "Reports"]
+    : ["My Work", "Team", "Tasks", "Progress", "Reviews", "Portfolio"];
+  if (!pages.includes(ui.page)) ui.page = pages[0];
+  app.innerHTML = `
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand-lockup"><div class="brand-mark">K</div><div><div class="brand-name">kormochitro</div><div class="brand-tag">TEAMWORK, MADE VISIBLE</div></div></div>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="side-nav">${pages.map((p, i) => `<button class="nav-item ${ui.page === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${p === "My Work" && user.role === "STUDENT" && reviewQueue(s, user).length ? `<span class="nav-count">${reviewQueue(s, user).length}</span>` : ""}</button>`).join("")}</nav>
+        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>Prototype mode</b><small>Data stays in this browser</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Switch account / Log out</span></button><div class="sidebar-version">KORMOCHITRO · MVP 0.1</div></div>
+      </aside>
+      <main class="main-area">
+        <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>${esc(ui.page)}</b></div><div class="topbar-right"><span class="demo-chip">DEMO DATA</span><div class="top-user"><div class="avatar">${initials(user.name)}</div><div class="top-user-info"><b>${esc(user.name)}</b><small>${user.role === "TEACHER" ? "Teacher" : "Student"} · ${esc(user.loginId)}</small></div></div><button class="icon-button" title="Switch account" data-action="logout">⇄</button></div></header>
+        <div class="content-wrap">
+          <div class="demo-notice"><span class="notice-icon">i</span><span><b>Prototype environment.</b> Use fictional data only. This browser stores the workspace locally; it is not shared with other devices.</span><button data-action="reset-demo" class="notice-reset">Reset demo</button></div>
+          ${renderStartupBanner(s, user)}
+          ${renderPage(s, user)}
+        </div>
+      </main>
+    </div>`;
+}
+
+function navIcon(page) {
+  return ({ "My Work": "▦", Team: "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Attention: "◎", Teams: "♙", Presentation: "▥", Reports: "⇩" })[page] || "·";
+}
+
+function renderAuth(s) {
+  const demoUsers = s.users;
+  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, contribution and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Fair task distribution, automatically.</small></div><div><span>02</span><b>Show the work</b><small>Progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>A portfolio built from accepted work.</small></div></div></div><div class="auth-foot">KORMOCHITRO · EDUCATIONAL PROTOTYPE</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">WELCOME TO THE DEMO</span><h2>${ui.authMode === "register" ? "Create a student profile" : "Enter your workspace"}</h2><p class="muted">${ui.authMode === "register" ? "Create a local demo identity. No real password is collected." : "Choose a demo identity to explore either side of the workflow."}</p>
+    ${ui.authMode === "login" ? `<form data-form="login" class="stack-form"><label>Demo account<select name="userId" required>${demoUsers.map(u => `<option value="${esc(u.id)}">${esc(u.name)} — ${u.role === "TEACHER" ? "Teacher" : "Student"} (${esc(u.loginId)})</option>`).join("")}</select></label><button class="primary-btn full-btn" type="submit">Enter workspace <span>→</span></button></form><div class="auth-divider"><span>OR</span></div><button class="outline-btn full-btn" data-action="auth-register">Register a demo student</button>` : `<form data-form="register" class="stack-form"><label>Student ID<input name="loginId" required placeholder="e.g. 2026123" maxlength="40"></label><label>Full name<input name="name" required placeholder="Your full name" maxlength="80"></label><label>Email<input name="email" type="email" required placeholder="you@example.com"></label><button class="primary-btn full-btn" type="submit">Create demo profile <span>→</span></button></form><button class="text-btn full-btn" data-action="auth-login">Back to demo accounts</button>`}
+    <div class="auth-warning"><b>Not real authentication</b><span>This is a static, local prototype. Do not enter real passwords or personal student data.</span></div></div></div></div>`;
+}
+
+function renderStartupBanner(s, user) {
+  if (user.role !== "STUDENT") return "";
+  const my = ownTasks(s, user).filter(t => t.status !== "COMPLETED" && (t.deadline < todayISO() || t.deadline <= addDays(todayISO(), 2)));
+  if (!my.length) return "";
+  return `<div class="startup-alert"><div class="alert-symbol">!</div><div><b>You have ${my.length} task${my.length === 1 ? "" : "s"} that need attention</b><p>${my.slice(0, 3).map(t => `${esc(t.title)} · ${t.deadline < todayISO() ? "overdue" : `due ${fmtDate(t.deadline)}`}`).join("  /  ")}</p></div><button data-action="navigate" data-page="My Work" class="alert-link">View my work →</button></div>`;
+}
+
+function pageHeading(eyebrow, title, subtitle, actions = "") {
+  return `<div class="page-heading"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${actions ? `<div class="heading-actions">${actions}</div>` : ""}</div>`;
+}
+function renderPage(s, user) {
+  if (user.role === "TEACHER") {
+    return ({ Assignments: renderAssignments, Attention: renderAttention, Teams: renderTeacherTeams, Presentation: renderPresentation, Reports: renderReports })[ui.page](s, user);
+  }
+  return ({ "My Work": renderMyWork, Team: renderStudentTeam, Tasks: renderStudentTasks, Progress: renderProgress, Reviews: renderReviews, Portfolio: renderPortfolio })[ui.page](s, user);
+}
+
+function renderAssignments(s, user) {
+  const assignments = teacherAssignments(s, user);
+  const form = `<section class="panel form-panel"><div class="panel-title-row"><div><span class="eyebrow">START WITH THE BRIEF</span><h2>New assignment</h2><p>Create the brief once. Kormochitro handles the team workflow.</p></div><div class="form-step">01 <span>/</span> 01</div></div><form data-form="create-assignment" class="form-grid"><label class="span-2">Assignment title<input name="title" required placeholder="e.g. Sustainable Campus Design Project"></label><label>Course / module<input name="courseName" placeholder="e.g. CSE 210"></label><label>Template<select name="templateKey">${Object.entries(TEMPLATE_LABELS).map(([key, value]) => `<option value="${key}">${value}</option>`).join("")}</select></label><label>Start date<input type="date" name="startDate" value="${todayISO()}" required></label><label>Deadline<input type="date" name="deadline" value="${addDays(todayISO(), 14)}" required></label><label>Maximum team size<select name="maxTeamSize"><option value="2">2 students</option><option value="3" selected>3 students</option><option value="4">4 students</option><option value="5">5 students</option></select></label><label class="span-2">Brief / instructions<textarea name="description" rows="2" placeholder="What should students deliver?"></textarea></label><div class="span-2 form-footer"><span class="muted tiny">The app creates a unique join code automatically.</span><button class="primary-btn" type="submit">Create assignment <span>→</span></button></div></form></section>`;
+  const cards = assignments.length ? `<div class="assignment-list">${assignments.map(a => {
+    const teams = s.projects.filter(p => p.assignmentId === a.id);
+    const tasks = s.tasks.filter(t => teams.some(p => p.id === t.projectId));
+    const done = tasks.filter(t => t.status === "COMPLETED").length;
+    return `<article class="assignment-card"><div class="assignment-card-main"><div class="assignment-icon">${a.templateKey === "SOFTWARE" ? "⌘" : a.templateKey === "POSTER" ? "▧" : a.templateKey === "LAB_REPORT" ? "⌬" : "◇"}</div><div><div class="card-overline">${esc(a.courseName || "CLASS ASSIGNMENT")} · ${esc(TEMPLATE_LABELS[a.templateKey])}</div><h3>${esc(a.title)}</h3><p>${esc(a.description || "No additional instructions provided.")}</p><div class="meta-line"><span>◷ ${fmtDate(a.startDate)} – ${fmtDate(a.deadline)}</span><span>♧ ${teams.length} teams</span><span>✓ ${done}/${tasks.length} tasks completed</span></div></div></div><div class="join-code-wrap"><span class="tiny muted">CLASS JOIN CODE</span><div class="join-code">${esc(a.joinCode)} <button title="Copy code" data-action="copy" data-value="${esc(a.joinCode)}">▢</button></div><button class="text-btn small" data-action="select-assignment" data-id="${a.id}">View teams →</button></div></article>`;
+  }).join("")}</div>` : empty("No assignments yet", "Create your first class assignment above. Students will use its join code to form teams.");
+  return `${pageHeading("TEACHER WORKSPACE", "Assignments", "Set the brief, share one code, and let teams take it from there.", `<span class="soft-stat">${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}</span>`)}${form}<div class="section-heading"><div><h2>Your assignments</h2><p>Join codes and class progress at a glance.</p></div></div>${cards}<section class="panel import-panel"><div><div class="eyebrow">OPTIONAL SETUP</div><h3>Already have a class spreadsheet?</h3><p>Import a CSV with <code>StudentID,Name,Email,Team,Topic</code> columns.</p></div><form data-form="import-roster" class="import-controls"><select name="assignmentId" required>${assignments.map(a => `<option value="${a.id}">${esc(a.title)}</option>`).join("")}</select><label class="file-button">Choose CSV<input type="file" name="roster" accept=".csv,text/csv" required></label><button type="submit" class="outline-btn">Import roster</button></form></section>`;
+}
+
+function renderAttention(s, user) {
+  const items = attentionItems(s, user.id);
+  const counts = { HIGH: items.filter(i => i.level === "HIGH").length, MEDIUM: items.filter(i => i.level === "MEDIUM").length, LOW: items.filter(i => i.level === "LOW").length };
+  return `${pageHeading("TEACHER WORKSPACE", "Attention", "Only the teams and tasks that need your attention. No dashboard hunting.", `<span class="soft-stat">${items.length} flagged item${items.length === 1 ? "" : "s"}</span>`)}<div class="attention-summary"><div><span>HIGH PRIORITY</span><b>${counts.HIGH}</b></div><div><span>NEEDS A LOOK</span><b>${counts.MEDIUM}</b></div><div><span>MONITOR</span><b>${counts.LOW}</b></div></div>${items.length ? `<div class="attention-list">${items.map(i => `<button class="attention-row" data-action="open-team" data-id="${i.projectId}"><span class="level-dot ${i.level.toLowerCase()}"></span><span class="attention-copy"><b>${esc(i.type)}</b><small>${esc(i.team)} · ${esc(i.message)}</small></span>${badge(i.level, i.level.toLowerCase())}<span class="row-arrow">→</span></button>`).join("")}</div>` : empty("Nothing needs your attention", "There are no overdue, stalled or flagged activities right now.")}`;
+}
+
+function renderTeacherTeams(s, user) {
+  const assignments = teacherAssignments(s, user);
+  const current = selectedAssignment(s, user);
+  const projects = current ? s.projects.filter(p => p.assignmentId === current.id) : [];
+  const opened = projects.find(p => p.id === ui.selectedTeamId) || null;
+  const teamCards = projects.length ? `<div class="team-grid">${projects.map(p => `<button class="team-card ${opened?.id === p.id ? "selected" : ""}" data-action="open-team" data-id="${p.id}"><div class="team-card-top"><div class="team-avatar">${initials(p.name)}</div>${badge(`${teamCompletion(s, p)}% complete`, teamCompletion(s, p) === 100 ? "success" : "neutral")}</div><h3>${esc(p.name)}</h3><p>${esc(p.topic)}</p><div class="team-card-footer"><span>${p.memberIds.length} members</span><span>${tasksForProject(s, p.id).length} tasks <b>→</b></span></div></button>`).join("")}</div>` : empty("No teams yet", "Share the assignment join code with students so they can create teams.");
+  const assignmentSelect = `<select class="compact-select" data-change="assignment-select">${assignments.map(a => `<option value="${a.id}" ${a.id === current?.id ? "selected" : ""}>${esc(a.title)}</option>`).join("")}</select>`;
+  return `${pageHeading("TEACHER WORKSPACE", "Teams", "Inspect contribution, evidence, peer votes and the complete activity trail.", assignmentSelect)}${teamCards}${opened && projects.some(p => p.id === opened.id) ? renderTeacherTeamDetail(s, opened, user) : ""}`;
+}
+
+function renderTeacherTeamDetail(s, project, teacher) {
+  const tasks = tasksForProject(s, project.id).slice().sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const members = membersForProject(s, project);
+  const taskRows = tasks.length ? tasks.map(t => {
+    const votes = taskVotes(s, t);
+    const evidence = t.evidence ? `<div class="evidence-box">${esc(t.evidence)}</div>` : `<span class="muted tiny">No submission yet</span>`;
+    return `<tr><td><b>${esc(t.title)}</b><small>${esc(t.taskType)} · ${t.effortPoints} effort</small></td><td>${esc(fullName(s, t.assigneeId))}</td><td>${fmtDate(t.deadline)}</td><td>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</td><td>${evidence}</td><td>${votes.length ? votes.map(v => `<div class="vote-line">${esc(shortName(s, v.reviewerId))}: <b>${esc(v.decision.replaceAll("_", " "))}</b><small>${esc(v.comment || "—")}</small></div>`).join("") : `<span class="muted tiny">No votes</span>`}</td><td>${t.status === "COMPLETED" ? "—" : `<div class="override-cell"><form data-form="override-task"><input type="hidden" name="taskId" value="${t.id}"><input name="note" placeholder="Reason required" required><div><button name="decision" value="ACCEPT" class="mini-btn accept" type="submit">Accept</button><button name="decision" value="RETURN" class="mini-btn return" type="submit">Return</button></div></form></div>`}</td></tr>`;
+  }).join("") : `<tr><td colspan="7">No plan has been generated for this team yet.</td></tr>`;
+  const audit = s.audit.filter(a => a.projectId === project.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return `<section class="panel team-detail-panel"><div class="panel-title-row"><div><div class="eyebrow">TEAM INSPECTION</div><h2>${esc(project.name)}</h2><p>${esc(project.topic)} · Created by ${esc(fullName(s, project.createdBy))}</p></div>${badge(`${teamCompletion(s, project)}% complete`, "success")}</div><div class="member-chips">${members.map(m => `<span class="member-chip"><span class="avatar tiny-avatar">${initials(m.name)}</span><span><b>${esc(m.name)}</b><small>${m.id === project.createdBy ? "Team lead" : "Member"}</small></span></span>`).join("")}</div><div class="table-wrap"><table class="data-table wide-table"><thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Evidence</th><th>Peer votes</th><th>Teacher override</th></tr></thead><tbody>${taskRows}</tbody></table></div><div class="audit-section"><div class="section-heading"><div><h3>Audit trail</h3><p>Overrides, plan changes and submissions recorded with the acting user.</p></div></div>${audit.length ? audit.map(a => `<div class="audit-row"><span class="audit-mark">↳</span><div><b>${esc(a.action.replaceAll("_", " "))}</b><small>${esc(fullName(s, a.actorId))} · ${fmtDateTime(a.createdAt)}</small><p>${esc(a.note || "—")}</p></div></div>`).join("") : `<span class="muted">No recorded activity yet.</span>`}</div></section>`;
+}
+
+function renderPresentation(s, user) {
+  const assignments = teacherAssignments(s, user);
+  const current = selectedAssignment(s, user);
+  const projects = current ? s.projects.filter(p => p.assignmentId === current.id) : [];
+  const project = projects.find(p => p.id === ui.selectedTeamId) || projects[0];
+  const assignmentSelect = `<select class="compact-select" data-change="assignment-select">${assignments.map(a => `<option value="${a.id}" ${a.id === current?.id ? "selected" : ""}>${esc(a.title)}</option>`).join("")}</select>`;
+  if (!projects.length) return `${pageHeading("TEACHER WORKSPACE", "Presentation", "See who contributed what, with the evidence behind each task.", assignmentSelect)}${empty("No team data yet", "Teams will appear here after students join an assignment.")}`;
+  if (!project) return `${pageHeading("TEACHER WORKSPACE", "Presentation", "See who contributed what, with the evidence behind each task.", assignmentSelect)}`;
+  const tasks = tasksForProject(s, project.id);
+  const members = membersForProject(s, project);
+  const rows = members.map(member => {
+    const mine = tasks.filter(t => t.assigneeId === member.id);
+    const done = mine.filter(t => t.status === "COMPLETED");
+    const effort = mine.reduce((n, t) => n + t.effortPoints, 0);
+    const totalEffort = tasks.reduce((n, t) => n + t.effortPoints, 0) || 1;
+    const first = done.length ? Math.round(done.filter(t => t.reviewRound === 1).length / done.length * 100) : 0;
+    const hours = s.progress.filter(p => p.memberId === member.id && mine.some(t => t.id === p.taskId)).reduce((n, p) => n + p.hours, 0);
+    return `<tr><td><div class="person-cell"><span class="avatar">${initials(member.name)}</span><div><b>${esc(member.name)}</b><small>${member.id === project.createdBy ? "Team lead" : "Member"}</small></div></div></td><td>${done.length}/${mine.length}</td><td><b>${Math.round(effort / totalEffort * 100)}%</b></td><td>${formatHours(hours)}</td><td>${first}%</td></tr>`;
+  }).join("");
+  const evidence = tasks.filter(t => t.evidence).map(t => `<div class="evidence-row"><span class="evidence-check">✓</span><div><b>${esc(t.title)}</b><small>${esc(fullName(s, t.assigneeId))} · ${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</small><p>${esc(t.evidence)}</p></div></div>`).join("");
+  return `${pageHeading("TEACHER WORKSPACE", "Presentation", "A contribution summary that helps you ask the right questions.", assignmentSelect)}<div class="presentation-controls"><div><label>Presenting team</label><select data-change="team-select" class="compact-select">${projects.map(p => `<option value="${p.id}" ${p.id === project.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div><div class="present-topic"><span class="eyebrow">PROJECT TOPIC</span><b>${esc(project.topic)}</b></div></div><section class="panel"><div class="panel-title-row"><div><h2>Contribution summary</h2><p>Work assigned to each member, based on saved task records.</p></div>${badge(`${teamCompletion(s, project)}% team completion`, "success")}</div><div class="table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Tasks done</th><th>Effort share</th><th>Hours logged</th><th>First-time acceptance</th></tr></thead><tbody>${rows}</tbody></table></div></section><section class="panel"><div class="section-heading"><div><h2>Submitted evidence</h2><p>Open the underlying work during the presentation.</p></div></div>${evidence || empty("No submitted evidence yet", "Evidence appears here after a student submits a task.")}</section>`;
+}
+
+function renderReports(s, user) {
+  const assignments = teacherAssignments(s, user);
+  const current = selectedAssignment(s, user);
+  const rows = current ? reportRows(s, current.id) : [];
+  const options = assignments.map(a => `<option value="${a.id}" ${a.id === current?.id ? "selected" : ""}>${esc(a.title)}</option>`).join("");
+  return `${pageHeading("TEACHER WORKSPACE", "Reports", "A class report built from saved work, not another spreadsheet to maintain.", `<button class="primary-btn" data-action="export-report" ${current ? "" : "disabled"}>↓ Export class CSV</button>`)}<section class="panel report-controls"><div><label>Assignment</label><select class="compact-select" data-change="assignment-select">${options}</select></div><div class="report-note"><span class="eyebrow">REPORT CONTENTS</span><p>Team, topic, student ID, name, tasks completed, effort share, hours, first-time acceptance, on-time completion, reviews given and flags.</p></div></section>${rows.length ? `<div class="panel table-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Team / Topic</th><th>Student</th><th>Done</th><th>Effort</th><th>Hours</th><th>First-time</th><th>On-time</th><th>Reviews</th><th>Flags</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.team)}</b><small>${esc(r.topic)}</small></td><td><b>${esc(r.name)}</b><small>${esc(r.studentId)}</small></td><td>${r.completed}</td><td>${r.effortShare}</td><td>${r.hours}</td><td>${r.firstTime}</td><td>${r.onTime}</td><td>${r.reviewsGiven}</td><td>${r.flags}</td></tr>`).join("")}</tbody></table></div></div>` : empty("No report rows yet", "Create teams and generate their plans to populate the class report.")}`;
+}
+
+function renderMyWork(s, user) {
+  const tasks = ownTasks(s, user).filter(t => t.status !== "COMPLETED").sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const review = reviewQueue(s, user);
+  const active = tasks.length ? `<div class="work-list">${tasks.map(t => workRow(s, t, "mine")).join("")}</div>` : empty("Your task list is clear", "When your team generates a plan, your assigned tasks will show up here.");
+  const pendingReview = review.length ? `<div class="work-list">${review.map(t => workRow(s, t, "review")).join("")}</div>` : empty("No reviews waiting", "Teammates' submissions that need your vote will appear here.");
+  return `${pageHeading("STUDENT WORKSPACE", `Good ${greeting()}, ${user.name.split(" ")[0]}`, "Your next steps, deadlines and reviews — all in one place.", `<span class="soft-stat">${tasks.length} open tasks</span>`)}<div class="mywork-stats"><div><span>MY OPEN TASKS</span><b>${tasks.length}</b><small>Across your teams</small></div><div><span>REVIEW NEEDED</span><b>${review.length}</b><small>Waiting for your vote</small></div><div><span>HOURS LOGGED</span><b>${hoursForUser(s, user.id).toFixed(1)}</b><small>Saved progress time</small></div></div><div class="section-heading"><div><h2>Do now</h2><p>Your assigned tasks, ordered by deadline.</p></div><button class="text-btn" data-action="navigate" data-page="Tasks">All team tasks →</button></div>${active}<div class="section-heading second-section"><div><h2>Review needed</h2><p>Give useful feedback. You can never review your own work.</p></div><button class="text-btn" data-action="navigate" data-page="Reviews">Open reviews →</button></div>${pendingReview}`;
+}
+function greeting() { const h = new Date().getHours(); return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"; }
+function workRow(s, task, kind) {
+  const project = projectForTask(s, task);
+  const owner = fullName(s, task.assigneeId);
+  return `<button class="work-row" data-action="navigate" data-page="${kind === "review" ? "Reviews" : "Progress"}" data-task="${task.id}"><span class="work-type ${task.taskType.toLowerCase()}">${task.taskType.slice(0, 3)}</span><span class="work-main"><b>${esc(task.title)}</b><small>${esc(project?.name || "Team")} · ${kind === "review" ? `Submitted by ${esc(owner)}` : `${task.effortPoints} effort points`}</small></span><span class="work-due ${task.deadline < todayISO() ? "overdue-text" : ""}">${task.deadline < todayISO() ? "Overdue" : `Due ${fmtDate(task.deadline)}`}</span>${badge(statusLabel(task.status), statusClass(task.status).replace("status-", ""))}<span class="row-arrow">→</span></button>`;
+}
+
+function renderStudentTeam(s, user) {
+  const projects = userProjects(s, user);
+  const joinPanel = `<section class="panel join-panel"><div class="join-copy"><div class="eyebrow">JOIN YOUR CLASS</div><h2>Enter an assignment code</h2><p>Use the code your teacher shared to find your team space.</p></div><form data-form="lookup-code" class="join-form"><input name="joinCode" placeholder="e.g. KRM-8Q4M" required maxlength="8" value=""><button class="primary-btn" type="submit">Find assignment <span>→</span></button></form></section>`;
+  let lookup = "";
+  if (ui.joinAssignmentId) {
+    const a = s.assignments.find(x => x.id === ui.joinAssignmentId);
+    if (a) {
+      const aProjects = s.projects.filter(p => p.assignmentId === a.id);
+      lookup = `<section class="panel lookup-panel"><div class="panel-title-row"><div><div class="eyebrow">ASSIGNMENT FOUND</div><h2>${esc(a.title)}</h2><p>${esc(a.courseName)} · Deadline ${fmtDate(a.deadline)} · Max ${a.maxTeamSize} per team</p></div><button class="icon-button" data-action="clear-lookup">×</button></div><div class="team-grid">${aProjects.map(p => `<div class="team-card static-team-card"><div class="team-card-top">${badge(`${p.memberIds.length}/${a.maxTeamSize} members`, p.memberIds.length >= a.maxTeamSize ? "warning" : "success")}</div><h3>${esc(p.name)}</h3><p>${esc(p.topic)}</p><div class="team-card-footer"><span>${p.memberIds.map(id => esc(shortName(s, id))).join(", ")}</span>${p.memberIds.length < a.maxTeamSize ? `<button class="text-btn small" data-action="join-team" data-id="${p.id}">Join team →</button>` : badge("Full", "neutral")}</div></div>`).join("")}${`<div class="team-card create-team-card"><h3>Create a new team</h3><form data-form="create-team"><input type="hidden" name="assignmentId" value="${a.id}"><label>Team name<input name="name" required placeholder="e.g. Byte Builders"></label><label>Project topic<input name="topic" required placeholder="What are you working on?"></label><button class="primary-btn full-btn" type="submit">Create team</button></form></div>`}</div></section>`;
+    }
+  }
+  const ownTeams = projects.length ? projects.map(p => renderStudentTeamDetail(s, p, user)).join("") : empty("You haven't joined a team yet", "Enter the assignment code above, then join an existing team or create your own.");
+  return `${pageHeading("STUDENT WORKSPACE", "Your team space", "Join the assignment, tell your team what you can do, and build a fair plan together.")}${joinPanel}${lookup}<div class="section-heading"><div><h2>Your teams</h2><p>Team roles, declared skills and the shared task plan.</p></div></div>${ownTeams}`;
+}
+
+function renderStudentTeamDetail(s, project, user) {
+  const assignment = assignmentForProject(s, project);
+  const lead = project.createdBy === user.id;
+  const tasks = tasksForProject(s, project.id).slice().sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const shares = effortShare(s, project);
+  const members = membersForProject(s, project);
+  const skills = TASK_TYPES.map(type => `<label class="skill-check"><input type="checkbox" name="skills" value="${type}" ${(project.skills?.[user.id] || []).includes(type) ? "checked" : ""}><span>${type.replaceAll("_", " ")}</span></label>`).join("");
+  const actions = !tasks.length && lead ? `<button class="primary-btn" data-action="generate-plan" data-id="${project.id}">Generate plan <span>→</span></button>` : tasks.length && lead ? `<button class="outline-btn" data-action="rebalance" data-id="${project.id}">Re-balance plan</button>` : "";
+  const taskTable = tasks.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Owner</th><th>Effort</th><th>Due</th><th>Status</th><th>Why this owner?</th><th></th></tr></thead><tbody>${tasks.map(t => `<tr><td><b>${esc(t.title)}</b><small>${esc(t.taskType)}</small></td><td>${esc(fullName(s, t.assigneeId))}</td><td>${t.effortPoints} pts</td><td>${fmtDate(t.deadline)}</td><td>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</td><td class="reason-cell">${esc(t.assignReason || "—")}</td><td>${t.assigneeId === user.id && t.status === "PENDING" ? `<button class="mini-btn return" data-action="release-task" data-id="${t.id}">Release</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="plan-empty"><div class="plan-empty-icon">✳</div><b>Your plan is ready to be generated</b><p>Once the team has at least two members, the lead can create a dated, automatically assigned task plan.</p>${lead ? `<button class="primary-btn" data-action="generate-plan" data-id="${project.id}">Generate plan <span>→</span></button>` : `<span class="muted tiny">Waiting for ${esc(fullName(s, project.createdBy))}, the team lead.</span>`}</div>`;
+  return `<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">${esc(assignment?.courseName || "ASSIGNMENT")} · ${esc(TEMPLATE_LABELS[assignment?.templateKey] || "TEAM")}</div><h2>${esc(project.name)}</h2><p>${esc(project.topic)} · ${project.memberIds.length}/${assignment?.maxTeamSize || "—"} members · Deadline ${fmtDate(assignment?.deadline)}</p></div><div class="team-header-actions">${badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral")}${actions}</div></div><div class="team-detail-columns"><div class="team-members-area"><h3>Team members</h3><div class="team-member-list">${members.map(m => `<div class="team-member"><span class="avatar">${initials(m.name)}</span><div><b>${esc(m.name)}</b><small>${m.id === project.createdBy ? "Team lead" : "Member"}</small></div><span class="member-skill-count">${(project.skills?.[m.id] || []).length} skills</span></div>`).join("")}</div><form data-form="save-skills" class="skills-form"><input type="hidden" name="projectId" value="${project.id}"><div class="section-heading compact-heading"><div><h3>Your declared skills</h3><p>These are hints; accepted work builds the verified record.</p></div></div><div class="skill-options">${skills}</div><button class="outline-btn small" type="submit">Save my skills</button></form></div><div class="effort-area"><h3>Effort share</h3>${tasks.length ? shares.map(sh => `<div class="effort-row"><div><span>${esc(shortName(s, sh.userId))}</span><b>${sh.percent}%</b></div><div class="bar-track"><span style="width:${sh.percent}%"></span></div><small>${sh.effort} effort points</small></div>`).join("") : `<p class="muted tiny">Effort distribution appears after the plan is generated.</p>`}</div></div><div class="section-heading table-heading"><div><h3>Team task plan</h3><p>Every task has an owner, due date and assignment reason.</p></div>${tasks.length ? badge(`${tasks.filter(t => t.status === "COMPLETED").length}/${tasks.length} done`, "success") : ""}</div>${taskTable}${tasks.length && lead ? `<form data-form="extra-task" class="extra-task-form"><b>Add an extra task</b><input type="hidden" name="projectId" value="${project.id}"><input name="title" placeholder="Task title" required><select name="taskType">${TASK_TYPES.map(t => `<option>${t}</option>`).join("")}</select><input type="number" name="effort" min="1" max="8" value="2"><input type="date" name="deadline" value="${assignment?.deadline || todayISO()}"><button class="outline-btn small" type="submit">＋ Add task</button></form>` : ""}</section>`;
+}
+
+function renderStudentTasks(s, user) {
+  const projects = userProjects(s, user);
+  const tasks = s.tasks.filter(t => projects.some(p => p.id === t.projectId)).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const filter = ui.statusFilter;
+  const shown = filter === "ALL" ? tasks : tasks.filter(t => t.status === filter);
+  return `${pageHeading("STUDENT WORKSPACE", "Team tasks", "A transparent view of everything your team is working on.", `<span class="soft-stat">${tasks.length} total tasks</span>`)}<div class="filter-tabs">${["ALL", "PENDING", "IN_PROGRESS", "IN_REVIEW", "COMPLETED"].map(v => `<button data-action="filter-tasks" data-value="${v}" class="${filter === v ? "active" : ""}">${v === "ALL" ? "All tasks" : statusLabel(v)}</button>`).join("")}</div>${shown.length ? `<div class="panel table-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Team</th><th>Owner</th><th>Deadline</th><th>Effort</th><th>Status</th></tr></thead><tbody>${shown.map(t => `<tr><td><b>${esc(t.title)}</b><small>${esc(t.taskType)} · ${esc(t.description)}</small></td><td>${esc(projectForTask(s, t)?.name || "—")}</td><td>${esc(fullName(s, t.assigneeId))}${t.assigneeId === user.id ? ` ${badge("You", "indigo")}` : ""}</td><td>${fmtDate(t.deadline)}</td><td>${t.effortPoints} pts</td><td>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</td></tr>`).join("")}</tbody></table></div></div>` : empty("No tasks in this view", "Try another status filter or join an assignment first.")}`;
+}
+
+function renderProgress(s, user) {
+  const tasks = ownTasks(s, user).filter(t => ["PENDING", "IN_PROGRESS"].includes(t.status));
+  const chosen = tasks.find(t => t.id === ui.selectedTask) || tasks[0];
+  if (!tasks.length) return `${pageHeading("STUDENT WORKSPACE", "Progress", "Log meaningful work as it happens, then submit clear evidence.")}${empty("No task to update", "Your assigned pending and in-progress tasks will appear here.")}`;
+  const progress = progressForTask(s, chosen);
+  return `${pageHeading("STUDENT WORKSPACE", "Progress", "Log meaningful work as it happens, then submit clear evidence.")}<div class="progress-layout"><section class="panel task-picker-panel"><div class="eyebrow">SELECT A TASK</div>${tasks.map(t => `<button class="task-pick ${t.id === chosen.id ? "active" : ""}" data-action="pick-task" data-id="${t.id}"><b>${esc(t.title)}</b><small>${esc(projectForTask(s, t)?.name || "Team")} · ${fmtDate(t.deadline)}</small>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</button>`).join("")}</section><div class="progress-main"><section class="panel selected-task-panel"><div class="task-type-line">${badge(chosen.taskType, "indigo")} ${badge(`${chosen.effortPoints} effort points`, "neutral")}</div><h2>${esc(chosen.title)}</h2><p>${esc(chosen.description)}</p><div class="selected-task-meta"><span>Deadline <b>${fmtDate(chosen.deadline)}</b></span><span>Team <b>${esc(projectForTask(s, chosen)?.name || "—")}</b></span></div></section><section class="panel"><div class="section-heading"><div><h2>Log progress</h2><p>The first update moves a task from Pending to In progress.</p></div></div><form data-form="log-progress" class="inline-form"><input type="hidden" name="taskId" value="${chosen.id}"><label>Hours<input name="hours" type="number" min="0.25" step="0.25" placeholder="1.5" required></label><label class="flex-label">What did you do?<input name="note" placeholder="Describe the work completed..." required></label><button type="submit" class="primary-btn">Save update</button></form><div class="progress-history">${progress.length ? progress.slice().reverse().map(p => `<div class="progress-entry"><span class="progress-entry-dot"></span><div><b>${formatHours(p.hours)} logged</b><small>${fmtDateTime(p.createdAt)} · ${esc(fullName(s, p.memberId))}</small><p>${esc(p.note)}</p></div></div>`).join("") : `<span class="muted tiny">No progress updates yet.</span>`}</div></section><section class="panel submit-panel"><div class="section-heading"><div><h2>Submit for review</h2><p>Attach evidence teammates can use to check your work.</p></div></div><form data-form="submit-task"><input type="hidden" name="taskId" value="${chosen.id}"><label>Evidence / link / file reference<textarea name="evidence" rows="3" required placeholder="Paste a link, describe the steps, or name the file..."></textarea></label><button class="primary-btn" type="submit">Submit for peer review <span>→</span></button></form></section></div></div>`;
+}
+
+function renderReviews(s, user) {
+  const queue = reviewQueue(s, user);
+  const assignedProjects = userProjects(s, user);
+  const allReview = s.tasks.filter(t => t.status === "IN_REVIEW" && t.assigneeId !== user.id && assignedProjects.some(p => p.id === t.projectId));
+  return `${pageHeading("STUDENT WORKSPACE", "Peer reviews", "Review the evidence, leave useful feedback and help your team finish strong.", `<span class="soft-stat">${queue.length} waiting for you</span>`)}${queue.length ? `<div class="review-list">${queue.map(t => renderReviewCard(s, t, user)).join("")}</div>` : empty("You're all caught up", "There are no teammate submissions waiting for your vote.")}${allReview.length && queue.length === 0 ? `<div class="muted tiny review-footnote">Your team has ${allReview.length} submission${allReview.length === 1 ? "" : "s"} in review, but you have already voted on the ones assigned to you.</div>` : ""}`;
+}
+function renderReviewCard(s, task, user) {
+  const project = projectForTask(s, task);
+  const votes = taskVotes(s, task).filter(v => v.round === task.reviewRound);
+  const reviewers = project.memberIds.filter(id => id !== task.assigneeId);
+  return `<section class="panel review-card"><div class="review-card-head"><div><div class="eyebrow">${esc(project.name)} · ROUND ${task.reviewRound}</div><h2>${esc(task.title)}</h2><p>Submitted by ${esc(fullName(s, task.assigneeId))} · ${fmtDateTime(task.submittedAt)}</p></div>${badge("Review needed", "warning")}</div><div class="evidence-box review-evidence"><span class="evidence-label">SUBMITTED EVIDENCE</span>${esc(task.evidence || "No evidence attached")}</div><div class="vote-status"><span class="tiny muted">VOTES SO FAR</span><div class="vote-avatars">${reviewers.map(id => { const v = votes.find(v => v.reviewerId === id); return `<span class="vote-avatar ${v ? v.decision.toLowerCase() : "waiting"}" title="${esc(fullName(s, id))}">${v ? v.decision === "ACCEPT" ? "✓" : v.decision === "REJECT" ? "×" : "…" : initials(fullName(s, id))}</span>`; }).join("")}<small>${votes.length}/${reviewers.length} submitted</small></div></div><form data-form="cast-vote" class="vote-form"><input type="hidden" name="taskId" value="${task.id}"><label>Feedback <span class="muted tiny">Required unless accepting</span><input name="comment" placeholder="What is good, or what needs work?"></label><div class="vote-actions"><button class="outline-btn" type="submit" name="decision" value="NEEDS_CHANGES">Needs changes</button><button class="danger-outline-btn" type="submit" name="decision" value="REJECT">Reject</button><button class="primary-btn" type="submit" name="decision" value="ACCEPT">Accept work <span>✓</span></button></div></form></section>`;
+}
+
+function renderPortfolio(s, user) {
+  const data = portfolioForUser(s, user.id);
+  const totalEffort = data.tasks.reduce((n, t) => n + t.effortPoints, 0);
+  const share = data.tasks.length ? Math.round(data.completed.reduce((n, t) => n + t.effortPoints, 0) / Math.max(totalEffort, 1) * 100) : 0;
+  return `${pageHeading("STUDENT WORKSPACE", "My portfolio", "Your record follows you across teams. Accepted work matters more than claims.")}<div class="portfolio-hero"><div><span class="eyebrow">YOUR TEAMWORK RECORD</span><h2>${esc(user.name)}</h2><p>${esc(user.loginId)} · ${esc(user.email || "No email")}</p></div><div class="portfolio-score"><b>${data.completed.length}</b><span>accepted tasks</span></div></div><div class="portfolio-stats"><div><span>PROJECTS</span><b>${data.assignmentCount}</b></div><div><span>HOURS CONTRIBUTED</span><b>${data.hours.toFixed(1)}</b></div><div><span>EFFORT COMPLETED</span><b>${share}%</b></div><div><span>FIRST-TIME ACCEPTED</span><b>${data.completed.length ? Math.round(data.completed.filter(t => t.reviewRound === 1).length / data.completed.length * 100) : 0}%</b></div></div><section class="panel"><div class="section-heading"><div><h2>Declared vs verified skills</h2><p>Declared skills are a weak hint. Accepted tasks gradually build your verified record.</p></div></div><div class="skill-record-list">${data.skillRows.map(row => `<div class="skill-record"><div class="skill-record-name"><b>${row.type.replaceAll("_", " ")}</b>${row.contradicted ? badge("Claim contradicted", "warning") : row.verified ? badge("Work verified", "success") : badge("Not verified yet", "neutral")}</div><div class="skill-signal"><span class="signal-pill ${row.declared ? "declared-on" : ""}"><i></i> Declared</span><span class="signal-pill ${row.verified ? "verified-on" : ""}"><i></i> ${row.verified} accepted task${row.verified === 1 ? "" : "s"}</span></div><small>${row.submitted} submitted · ${row.firstTime} accepted first time${row.contradicted ? " · Declared bonus removed" : ""}</small></div>`).join("")}</div></section><section class="panel"><div class="section-heading"><div><h2>Completed work</h2><p>Tasks accepted by your teammates or teacher.</p></div></div>${data.completed.length ? `<div class="completed-list">${data.completed.map(t => `<div class="completed-row"><span class="complete-check">✓</span><div><b>${esc(t.title)}</b><small>${esc(projectForTask(s, t)?.name || "Team")} · ${esc(t.taskType)} · ${t.effortPoints} effort points</small></div><span>${badge(t.reviewRound === 1 ? "First-time accepted" : `Round ${t.reviewRound}`, t.reviewRound === 1 ? "success" : "neutral")}</span></div>`).join("")}</div>` : empty("Your portfolio is just getting started", "When a task is accepted, it will automatically appear here.")}</section>`;
+}
+
+// ---------- Events ----------
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const action = button.dataset.action;
+  const s = getState();
+  const user = currentUser();
+  try {
+    if (action === "navigate") {
+      ui.page = button.dataset.page;
+      if (button.dataset.task) ui.selectedTask = button.dataset.task;
+      render();
+    } else if (action === "logout") {
+      setSessionUser(null); ui.page = ""; ui.authMode = "login"; ui.joinAssignmentId = ""; render();
+    } else if (action === "auth-register") { ui.authMode = "register"; render(); }
+    else if (action === "auth-login") { ui.authMode = "login"; render(); }
+    else if (action === "reset-demo") {
+      if (!confirm("Reset all local changes and restore the original demo workspace?")) return;
+      const oldUserId = s.sessionUserId;
+      resetState();
+      if (oldUserId && getState().users.some(u => u.id === oldUserId)) setSessionUser(oldUserId);
+      ui.page = user?.role === "TEACHER" ? "Assignments" : "My Work"; ui.joinAssignmentId = ""; render(); toast("Demo workspace restored.");
+    } else if (action === "copy") {
+      const value = button.dataset.value;
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(() => toast("Join code copied.")).catch(() => toast(`Join code: ${value}`, "info"));
+      else toast(`Join code: ${value}`, "info");
+    } else if (action === "select-assignment") {
+      ui.selectedAssignmentId = button.dataset.id; ui.selectedTeamId = ""; render();
+      document.querySelector("[data-change='assignment-select']")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (action === "open-team") {
+      const targetProject = s.projects.find(p => p.id === button.dataset.id);
+      ui.selectedTeamId = button.dataset.id;
+      if (targetProject) ui.selectedAssignmentId = targetProject.assignmentId;
+      ui.page = "Teams"; render();
+      document.querySelector(".team-detail-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (action === "clear-lookup") { ui.joinAssignmentId = ""; render(); }
+    else if (action === "join-team") {
+      const project = s.projects.find(p => p.id === button.dataset.id);
+      joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
+    } else if (action === "generate-plan") {
+      const project = s.projects.find(p => p.id === button.dataset.id);
+      updateState(state => generatePlan(state, project, user)); render(); toast("The plan is generated and assigned.");
+    } else if (action === "rebalance") {
+      const project = s.projects.find(p => p.id === button.dataset.id);
+      updateState(state => rebalancePlan(state, project, user)); render(); toast("Pending tasks have been re-balanced.");
+    } else if (action === "release-task") {
+      const task = s.tasks.find(t => t.id === button.dataset.id);
+      updateState(state => releaseTask(state, state.tasks.find(t => t.id === task.id), user)); render(); toast("Task released and reassigned.");
+    } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
+    else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
+    else if (action === "export-report") { exportReport(s, user); }
+  } catch (error) { toast(error.message || "Something went wrong.", "error"); }
+});
+
+document.addEventListener("change", event => {
+  const field = event.target;
+  const s = getState();
+  if (field.dataset.change === "assignment-select") {
+    ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
+  } else if (field.dataset.change === "team-select") {
+    ui.selectedTeamId = field.value; render();
+  }
+});
+
+document.addEventListener("submit", async event => {
+  const form = event.target.closest("form[data-form]");
+  if (!form) return;
+  event.preventDefault();
+  const type = form.dataset.form;
+  const data = new FormData(form);
+  const s = getState();
+  const user = currentUser();
+  try {
+    if (type === "login") {
+      setSessionUser(String(data.get("userId")));
+      ui.page = getCurrentUser()?.role === "TEACHER" ? "Assignments" : "My Work";
+      ui.authMode = "login"; ui.joinAssignmentId = ""; render();
+    } else if (type === "register") {
+      const loginId = String(data.get("loginId")).trim();
+      if (s.users.some(u => u.loginId.toLowerCase() === loginId.toLowerCase())) throw new Error("That student ID already exists in this browser.");
+      const userObj = { id: uid("user"), loginId, name: String(data.get("name")).trim(), email: String(data.get("email")).trim(), role: "STUDENT" };
+      updateState(state => state.users.push(userObj));
+      setSessionUser(userObj.id); ui.page = "My Work"; render(); toast("Demo student profile created.");
+    } else if (type === "create-assignment") {
+      const assignment = updateState(state => createAssignment(state, user, {
+        title: data.get("title"), courseName: data.get("courseName") || "", description: data.get("description") || "",
+        templateKey: data.get("templateKey"), startDate: data.get("startDate"), deadline: data.get("deadline"), maxTeamSize: data.get("maxTeamSize")
+      }));
+      ui.selectedAssignmentId = assignment.id; render(); toast(`Assignment created. Join code: ${assignment.joinCode}`);
+    } else if (type === "lookup-code") {
+      const assignment = joinableAssignment(s, String(data.get("joinCode")));
+      if (!assignment) throw new Error("No assignment found for that join code.");
+      if (s.projects.some(p => p.assignmentId === assignment.id && p.memberIds.includes(user.id))) throw new Error("You already belong to a team for this assignment.");
+      ui.joinAssignmentId = assignment.id; render();
+    } else if (type === "create-team") {
+      const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
+      updateState(state => createTeam(state, user, assignment, data.get("name"), data.get("topic")));
+      ui.joinAssignmentId = ""; render(); toast("Your team space has been created.");
+    } else if (type === "save-skills") {
+      const projectId = data.get("projectId");
+      const checked = [...form.querySelectorAll("input[name='skills']:checked")].map(x => x.value);
+      updateState(state => {
+        const project = state.projects.find(p => p.id === projectId);
+        if (!project.memberIds.includes(user.id)) throw new Error("You are not a member of this team.");
+        project.skills[user.id] = checked;
+      });
+      render(); toast("Your declared skills have been saved.");
+    } else if (type === "extra-task") {
+      const project = s.projects.find(p => p.id === data.get("projectId"));
+      if (project.createdBy !== user.id) throw new Error("Only the team lead can add an extra task.");
+      const task = { id: uid("task"), projectId: project.id, title: String(data.get("title")).trim(), description: "Extra task added by the team lead.", taskType: data.get("taskType"), effortPoints: Number(data.get("effort")), deadline: data.get("deadline"), assigneeId: null, status: "PENDING", reviewRound: 0, assignReason: "Extra task — awaiting assignment", submittedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
+      updateState(state => { state.tasks.push(task); autoAssign(state, project.id, null); });
+      render(); toast("Extra task added and assigned.");
+    } else if (type === "log-progress") {
+      updateState(state => logProgress(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("hours"), data.get("note")));
+      ui.selectedTask = data.get("taskId"); render(); toast("Progress update saved.");
+    } else if (type === "submit-task") {
+      updateState(state => submitTask(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("evidence")));
+      render(); toast("Task submitted. Your teammates can now review it.");
+    } else if (type === "cast-vote") {
+      const decision = event.submitter?.value || "ACCEPT";
+      updateState(state => castVote(state, state.tasks.find(t => t.id === data.get("taskId")), user, decision, data.get("comment") || ""));
+      render(); toast("Your review has been recorded.");
+    } else if (type === "override-task") {
+      const decision = event.submitter?.value || "RETURN";
+      updateState(state => teacherDecision(state, state.tasks.find(t => t.id === data.get("taskId")), user, decision, data.get("note")));
+      render(); toast("Teacher decision saved to the audit trail.");
+    } else if (type === "import-roster") {
+      const file = data.get("roster");
+      const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
+      if (!file || !assignment) throw new Error("Choose an assignment and CSV file.");
+      const text = await file.text();
+      const rows = parseCSV(text);
+      const summary = updateState(state => importRoster(state, assignment, rows));
+      render(); toast(`Imported ${summary.students} students across ${summary.teams} teams.`);
+    }
+  } catch (error) { toast(error.message || "Something went wrong.", "error"); }
+});
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) throw new Error("The CSV does not contain any student rows.");
+  return lines.map(line => {
+    const out = []; let value = ""; let quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"' && quoted) { value += '"'; i++; }
+      else if (ch === '"') quoted = !quoted;
+      else if (ch === "," && !quoted) { out.push(value.trim()); value = ""; }
+      else value += ch;
+    }
+    out.push(value.trim()); return out;
+  });
+}
+function importRoster(s, assignment, rows) {
+  const headers = rows.shift().map(x => x.replace(/^\uFEFF/, "").trim().toLowerCase());
+  const col = name => headers.indexOf(name.toLowerCase());
+  for (const required of ["studentid", "name", "email", "team", "topic"]) if (col(required) < 0) throw new Error(`Missing CSV column: ${required}`);
+  const groups = new Map(); let students = 0;
+  rows.forEach(row => {
+    const loginId = row[col("studentid")]; const name = row[col("name")]; const email = row[col("email")]; const team = row[col("team")]; const topic = row[col("topic")];
+    if (!loginId || !name || !team) return;
+    let person = s.users.find(u => u.loginId.toLowerCase() === loginId.toLowerCase());
+    if (!person) { person = { id: uid("user"), loginId, name, email, role: "STUDENT" }; s.users.push(person); students++; }
+    if (!groups.has(team)) groups.set(team, { topic, members: [] });
+    groups.get(team).members.push(person);
+  });
+  let teams = 0;
+  groups.forEach((group, name) => {
+    let project = s.projects.find(p => p.assignmentId === assignment.id && p.name.toLowerCase() === name.toLowerCase());
+    if (!project) {
+      project = { id: uid("team"), assignmentId: assignment.id, name, topic: group.topic, createdBy: group.members[0].id, memberIds: [], skills: {} };
+      s.projects.push(project); teams++;
+    }
+    group.members.forEach(person => {
+      if (!project.memberIds.includes(person.id) && project.memberIds.length < assignment.maxTeamSize && !s.projects.some(p => p.assignmentId === assignment.id && p.memberIds.includes(person.id))) {
+        project.memberIds.push(person.id); project.skills[person.id] = [];
+      }
+    });
+  });
+  return { students, teams };
+}
+
+function exportReport(s, user) {
+  const assignment = selectedAssignment(s, user);
+  if (!assignment) return toast("Choose an assignment first.", "error");
+  const rows = reportRows(s, assignment.id);
+  const headers = ["Team", "Topic", "Student ID", "Name", "Tasks Completed", "Effort Share", "Hours", "First-time Acceptance", "On-time Completion", "Reviews Given", "Flags"];
+  const keys = ["team", "topic", "studentId", "name", "completed", "effortShare", "hours", "firstTime", "onTime", "reviewsGiven", "flags"];
+  const csv = [headers, ...rows.map(row => keys.map(k => row[k]))].map(line => line.map(v => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a"); link.href = url; link.download = `kormochitro-${assignment.joinCode.toLowerCase()}-report.csv`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  toast("Class report exported as CSV.");
+}
+
+window.addEventListener("kormochitro:changed", () => {
+  // The explicit action handlers render after each mutation. This event is also
+  // useful for local debugging and future storage-adapter integration.
+});
+window.addEventListener("storage", () => render());
+
+loadState();
+render();
