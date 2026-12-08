@@ -7,7 +7,7 @@ const client = await readFile(new URL("../src/supabase-client.js", import.meta.u
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
 const loginFunction = await readFile(new URL("../supabase/functions/login-by-id/index.ts", import.meta.url), "utf8");
 
- test("connected migration enables RLS on every application table", () => {
+test("connected migration enables RLS on every application table", () => {
   for (const table of ["profiles", "assignments", "teams", "team_members", "tasks", "progress_updates", "reviews", "audit_log"]) {
     assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`, "i"));
   }
@@ -43,4 +43,13 @@ test("student-ID login does not return an account email lookup result", () => {
   assert.match(loginFunction, /Invalid student ID\/email or password/);
   assert.match(loginFunction, /The resolved email stays inside the function/);
   assert.doesNotMatch(loginFunction, /console\.(log|error)\(.*password/i);
+});
+
+
+test("student-ID login reads current named Supabase key dictionaries with legacy fallbacks", () => {
+  assert.match(loginFunction, /SUPABASE_SECRET_KEYS/);
+  assert.match(loginFunction, /SUPABASE_PUBLISH AbLe_KEYS/);
+  assert.match(loginFunction, /keys\.default/);
+  assert.match(loginFunction, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(loginFunction, /SUPABASE_ANON_KEY/);
 });

@@ -10,10 +10,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
-// This in-memory limiter is a small first layer only. Put a gateway/WAF or
-// CAPTCHA-based limit in front of this function before a large public launch.
+// This in-memory limiter is only a first layer. A large public launch needs
+// gateway/WAF or CAPTCHA-based protection and a shared rate-limit store.
 const attempts = new Map<string, { count: number; resetAt: number }>();
-function rateLimited(key: string) {
+function rateLimited(key: string, limit: number) {
   const now = Date.now();
   const current = attempts.get(key);
   if (!current || current.resetAt <= now) {
@@ -21,7 +21,26 @@ function rateLimited(key: string) {
     return false;
   }
   current.count += 1;
-  return current.count > 8;
+  return current.count > limit;
+}
+function pruneExpiredAttempts() {
+  if (attempts.size < 1000) return;
+  const now = Date.now();
+  for (const [key, entry] of attempts) {
+    if (entry.resetAt <= now) attempts.delete(key);
+  }
+}
+function readDefaultKey(pluralName: string, singularName: string, legacyName: string) {
+  const plural = Deno.env.get(pluralName);
+  if (plural) {
+    try {
+      const keys = JSON.parse(plural) as Record<string, string>;
+      if (typeof keys.default === "string" && keys.default.length > 0) return keys.default;
+    } catch {
+      // Fall through to the singular and legacy environment variables.
+    }
+  }
+  return Deno.env.get(singularName) ?? Deno.env.get(legacyName);
 }
 
 Deno.serve(async (request) => {
@@ -44,12 +63,17 @@ Deno.serve(async (request) => {
   const ip = request.headers.get("cf-connecting-ip")
     ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     ?? "unknown";
-  const throttleKey = `${ip}:${loginId.toLowerCase()}`;
-  if (rateLimited(throttleKey)) return json({ error: "Too many attempts. Try again in a minute." }, 429);
+  pruneExpiredAttempts();
+  const normalizedLogin = loginId.toLowerCase();
+  if (rateLimited(`ip:${ip}`, 30) || rateLimited(`login:${normalizedLogin}`, 8)) {
+    return json({ error: "Too many attempts. Try again in a minute." }, 429);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const secretKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY");
-  const publishableKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY");
+  // Current Supabase projects inject the named key dictionaries. Keep the
+  // older variables as fallbacks for projects still on legacy API keys.
+  const secretKey = readDefaultKey("SUPABASE_SECRET_KEYS", "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY");
+  const publishableKey = readDefaultKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY");
   if (!supabaseUrl || !secretKey || !publishableKey) {
     return json({ error: "Login service is not configured. Contact the project administrator." }, 500);
   }
@@ -58,10 +82,9 @@ Deno.serve(async (request) => {
     const admin = createClient(supabaseUrl, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const normalized = loginId.toLowerCase();
     const lookup = loginId.includes("@")
-      ? await admin.from("profiles").select("email").eq("email", normalized).maybeSingle()
-      : await admin.from("profiles").select("email").eq("login_id", normalized).maybeSingle();
+      ? await admin.from("profiles").select("email").eq("email", normalizedLogin).maybeSingle()
+      : await admin.from("profiles").select("email").eq("login_id", normalizedLogin).maybeSingle();
 
     if (lookup.error || !lookup.data?.email) {
       return json({ error: "Invalid student ID/email or password." }, 401);
