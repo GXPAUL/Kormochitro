@@ -133,7 +133,26 @@ export async function signInWithLoginId(loginId, password) {
   const result = await supabase.functions.invoke("login-by-id", {
     body: { loginId: identifier, password }
   });
-  if (result.error) throw new Error(result.error.message || "Invalid student ID/email or password.");
+  if (result.error) {
+    const response = result.error.context;
+    let serverMessage = "";
+    if (response && typeof response.clone === "function") {
+      try {
+        const payload = await response.clone().json();
+        serverMessage = payload?.error || payload?.message || payload?.msg || "";
+      } catch {
+        // Some Edge Function failures return a non-JSON response.
+      }
+    }
+    if (serverMessage) throw new Error(serverMessage);
+    if (response?.status === 401) {
+      throw new Error("Invalid Student ID or password. Check the credentials and confirm the account's email address before signing in.");
+    }
+    if (response?.status) {
+      throw new Error(`Student ID sign-in failed (HTTP ${response.status}). Check the login-by-id Edge Function logs in Supabase.`);
+    }
+    throw new Error(result.error.message || "Student ID sign-in failed. Check the login-by-id Edge Function logs in Supabase.");
+  }
   const session = result.data;
   if (!session?.access_token || !session?.refresh_token) throw new Error(session?.error || "Login failed.");
   const saved = await supabase.auth.setSession({
