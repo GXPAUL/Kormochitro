@@ -46,6 +46,13 @@ test("student-ID login does not return an account email lookup result", () => {
 });
 
 
+test("student-ID login surfaces the Edge Function response instead of a generic SDK error", () => {
+  assert.match(cloud, /response = result\.error\.context/);
+  assert.match(cloud, /response\.clone\(\)\.json\(\)/);
+  assert.match(cloud, /response\?\.status === 401/);
+  assert.match(cloud, /Student ID sign-in failed \(HTTP \$\{response\.status\}\)/);
+});
+
 test("student-ID login reads current named Supabase key dictionaries with legacy fallbacks", () => {
   assert.match(loginFunction, /SUPABASE_SECRET_KEYS/);
   assert.match(loginFunction, /SUPABASE_PUBLISHABLE_KEYS/);
