@@ -1,20 +1,11 @@
-# GitHub Pages deployment
+# Deployment
 
-This repository's `.github/workflows/pages.yml` workflow runs on pushes to `main` and can also be started manually from **Actions**. It reconstructs the application source from `source/chunks/`, runs `npm test`, and publishes the static website only if the tests pass.
+## Frontend — GitHub Pages
 
-## One-time setup
+The app is a static frontend. GitHub Pages deploys the repository's root files with the existing Pages workflow. Supabase does not deploy automatically with the Pages workflow.
 
-1. Open this repository's **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Save the setting.
-4. Open the **Actions** tab and confirm that **Test and deploy Kormochitro to GitHub Pages** completes successfully.
-5. The published URL will appear in **Settings → Pages**. Expected project URL: https://gxpaul.github.io/Kormochitro/
+## Backend — Supabase
 
-## Demo safety limits
+Follow `SUPABASE_SETUP.md` to apply the SQL migration, configure Auth redirect URLs, deploy the `login-by-id` Edge Function and approve the teacher account. Keep the existing v0.1 site available until the connected setup has passed the two-student/one-teacher smoke test.
 
-- This is a public static demo, not a production student-management service.
-- Do not enter real student names, IDs, emails, passwords, grades or other personal data.
-- Each browser has its own local data. There is no cross-device sync, shared database, server-side authorization or secure identity verification.
-- GitHub Pages cannot run an application backend or PostgreSQL.
-
-For real multi-device testing, connect the frontend to a separately hosted backend with proper authentication, authorization and database policies. The bundled SQL is only a schema starter, not production-ready security.
+The only key used by the public browser app is the Supabase publishable key in `src/supabase-client.js`. Secret/service-role keys must remain in Supabase's server-side Edge Function secrets.

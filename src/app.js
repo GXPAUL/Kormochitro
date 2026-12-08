@@ -1,5 +1,7 @@
 import { TASK_TYPES, TEMPLATE_LABELS } from "./data.js";
-import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid } from "./store.js";
+import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
+import { supabase } from "./supabase-client.js";
+import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, saveCloudSkills, createCloudTaskPlan, rebalanceCloudPlan, releaseCloudTask, addCloudTask, logCloudProgress, submitCloudTask, castCloudVote, teacherCloudDecision } from "./cloud.js";
 import {
   todayISO, nowISO, addDays, fmtDate, fmtDateTime, hoursForUser, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
@@ -10,7 +12,7 @@ import {
 } from "./engine.js";
 
 const app = document.querySelector("#app");
-const ui = { page: "", authMode: "login", joinAssignmentId: "", selectedAssignmentId: "", selectedTeamId: "", statusFilter: "ALL", toastTimer: null };
+const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", statusFilter: "ALL", toastTimer: null };
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
@@ -60,12 +62,12 @@ function render() {
         <div class="brand-lockup"><div class="brand-mark">K</div><div><div class="brand-name">kormochitro</div><div class="brand-tag">TEAMWORK, MADE VISIBLE</div></div></div>
         <div class="workspace-label">WORKSPACE</div>
         <nav class="side-nav">${pages.map((p, i) => `<button class="nav-item ${ui.page === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${p === "My Work" && user.role === "STUDENT" && reviewQueue(s, user).length ? `<span class="nav-count">${reviewQueue(s, user).length}</span>` : ""}</button>`).join("")}</nav>
-        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>Prototype mode</b><small>Data stays in this browser</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Switch account / Log out</span></button><div class="sidebar-version">KORMOCHITRO · MVP 0.1</div></div>
+        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "MVP 0.2" : "DEMO 0.1"}</div></div>
       </aside>
       <main class="main-area">
-        <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>${esc(ui.page)}</b></div><div class="topbar-right"><span class="demo-chip">DEMO DATA</span><div class="top-user"><div class="avatar">${initials(user.name)}</div><div class="top-user-info"><b>${esc(user.name)}</b><small>${user.role === "TEACHER" ? "Teacher" : "Student"} · ${esc(user.loginId)}</small></div></div><button class="icon-button" title="Switch account" data-action="logout">⇄</button></div></header>
+        <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>${esc(ui.page)}</b></div><div class="topbar-right"><span class="demo-chip">${isCloudMode() ? "CONNECTED" : "DEMO DATA"}</span><div class="top-user"><div class="avatar">${initials(user.name)}</div><div class="top-user-info"><b>${esc(user.name)}</b><small>${user.role === "TEACHER" ? "Teacher" : "Student"} · ${esc(user.loginId)}</small></div></div><button class="icon-button" title="Switch account" data-action="logout">⇄</button></div></header>
         <div class="content-wrap">
-          <div class="demo-notice"><span class="notice-icon">i</span><span><b>Prototype environment.</b> Use fictional data only. This browser stores the workspace locally; it is not shared with other devices.</span><button data-action="reset-demo" class="notice-reset">Reset demo</button></div>
+          ${isCloudMode() ? `<div class="demo-notice connected-notice"><span class="notice-icon">✓</span><span><b>Connected workspace.</b> Your account and team data are stored in Supabase and shared with authorized teammates.</span></div>` : `<div class="demo-notice"><span class="notice-icon">i</span><span><b>Local demo environment.</b> Use fictional data only. Changes stay in this browser and are not shared across devices.</span><button data-action="reset-demo" class="notice-reset">Reset demo</button></div>`}
           ${renderStartupBanner(s, user)}
           ${renderPage(s, user)}
         </div>
@@ -79,9 +81,21 @@ function navIcon(page) {
 
 function renderAuth(s) {
   const demoUsers = s.users;
-  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, contribution and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Fair task distribution, automatically.</small></div><div><span>02</span><b>Show the work</b><small>Progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>A portfolio built from accepted work.</small></div></div></div><div class="auth-foot">KORMOCHITRO · EDUCATIONAL PROTOTYPE</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">WELCOME TO THE DEMO</span><h2>${ui.authMode === "register" ? "Create a student profile" : "Enter your workspace"}</h2><p class="muted">${ui.authMode === "register" ? "Create a local demo identity. No real password is collected." : "Choose a demo identity to explore either side of the workflow."}</p>
-    ${ui.authMode === "login" ? `<form data-form="login" class="stack-form"><label>Demo account<select name="userId" required>${demoUsers.map(u => `<option value="${esc(u.id)}">${esc(u.name)} — ${u.role === "TEACHER" ? "Teacher" : "Student"} (${esc(u.loginId)})</option>`).join("")}</select></label><button class="primary-btn full-btn" type="submit">Enter workspace <span>→</span></button></form><div class="auth-divider"><span>OR</span></div><button class="outline-btn full-btn" data-action="auth-register">Register a demo student</button>` : `<form data-form="register" class="stack-form"><label>Student ID<input name="loginId" required placeholder="e.g. 2026123" maxlength="40"></label><label>Full name<input name="name" required placeholder="Your full name" maxlength="80"></label><label>Email<input name="email" type="email" required placeholder="you@example.com"></label><button class="primary-btn full-btn" type="submit">Create demo profile <span>→</span></button></form><button class="text-btn full-btn" data-action="auth-login">Back to demo accounts</button>`}
-    <div class="auth-warning"><b>Not real authentication</b><span>This is a static, local prototype. Do not enter real passwords or personal student data.</span></div></div></div></div>`;
+  const demoView = ui.authMode === "demo";
+  const registerView = ui.authMode === "register";
+  const title = registerView ? "Create a student account" : demoView ? "Explore the local demo" : "Enter your workspace";
+  const description = registerView
+    ? "New registrations receive the Student role. Teacher accounts are approved separately."
+    : demoView
+      ? "Choose a sample identity to explore the teacher and student workflows."
+      : "Sign in with your student ID or email. Your workspace follows you across devices.";
+  const form = registerView
+    ? `<form data-form="register" class="stack-form"><label>Student ID<input name="loginId" required placeholder="e.g. 2026123" minlength="3" maxlength="40" pattern="[A-Za-z0-9._-]+"></label><label>Full name<input name="name" required placeholder="Your full name" maxlength="100"></label><label>Email<input name="email" type="email" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label><button class="primary-btn full-btn" type="submit">Create student account <span>→</span></button></form><button class="text-btn full-btn" data-action="auth-login">Back to sign in</button>`
+    : demoView
+      ? `<form data-form="login" class="stack-form"><label>Demo account<select name="userId" required>${demoUsers.map(u => `<option value="${esc(u.id)}">${esc(u.name)} — ${u.role === "TEACHER" ? "Teacher" : "Student"} (${esc(u.loginId)})</option>`).join("")}</select></label><button class="primary-btn full-btn" type="submit">Enter demo workspace <span>→</span></button></form><button class="text-btn full-btn" data-action="auth-login">Back to connected sign in</button>`
+      : `<form data-form="cloud-login" class="stack-form"><label>Student ID or email<input name="loginId" required autocomplete="username" placeholder="e.g. 2026123 or you@example.com"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Your password"></label><button class="primary-btn full-btn" type="submit">Sign in <span>→</span></button></form><div class="auth-divider"><span>NEW TO KORMOCHITRO?</span></div><button class="outline-btn full-btn" data-action="auth-register">Create a student account</button><button class="text-btn full-btn" data-action="auth-demo">Explore the local demo</button>`;
+
+  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, contribution and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Fair task distribution, automatically.</small></div><div><span>02</span><b>Show the work</b><small>Progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>A portfolio built from accepted work.</small></div></div></div><div class="auth-foot">KORMOCHITRO · CONNECTED MVP</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">${demoView ? "DEMO ENVIRONMENT" : "WELCOME TO KORMOCHITRO"}</span><h2>${title}</h2><p class="muted">${description}</p>${ui.authError ? `<div class="auth-warning"><b>Connected setup needs attention</b><span>${esc(ui.authError)}</span></div>` : ""}${form}<div class="auth-warning"><b>${registerView ? "Student accounts only" : demoView ? "Demo data only" : "Account security"}</b><span>${registerView ? "Do not register as a teacher. Ask the project administrator to approve teacher access." : demoView ? "This is fictional sample data stored in this browser only." : "Your password is sent to Supabase Auth over HTTPS and is never stored by Kormochitro."}</span></div></div></div></div>`;
 }
 
 function renderStartupBanner(s, user) {
@@ -191,10 +205,10 @@ function renderStudentTeam(s, user) {
   const joinPanel = `<section class="panel join-panel"><div class="join-copy"><div class="eyebrow">JOIN YOUR CLASS</div><h2>Enter an assignment code</h2><p>Use the code your teacher shared to find your team space.</p></div><form data-form="lookup-code" class="join-form"><input name="joinCode" placeholder="e.g. KRM-8Q4M" required maxlength="8" value=""><button class="primary-btn" type="submit">Find assignment <span>→</span></button></form></section>`;
   let lookup = "";
   if (ui.joinAssignmentId) {
-    const a = s.assignments.find(x => x.id === ui.joinAssignmentId);
+    const a = s.assignments.find(x => x.id === ui.joinAssignmentId) || ui.joinAssignment;
     if (a) {
-      const aProjects = s.projects.filter(p => p.assignmentId === a.id);
-      lookup = `<section class="panel lookup-panel"><div class="panel-title-row"><div><div class="eyebrow">ASSIGNMENT FOUND</div><h2>${esc(a.title)}</h2><p>${esc(a.courseName)} · Deadline ${fmtDate(a.deadline)} · Max ${a.maxTeamSize} per team</p></div><button class="icon-button" data-action="clear-lookup">×</button></div><div class="team-grid">${aProjects.map(p => `<div class="team-card static-team-card"><div class="team-card-top">${badge(`${p.memberIds.length}/${a.maxTeamSize} members`, p.memberIds.length >= a.maxTeamSize ? "warning" : "success")}</div><h3>${esc(p.name)}</h3><p>${esc(p.topic)}</p><div class="team-card-footer"><span>${p.memberIds.map(id => esc(shortName(s, id))).join(", ")}</span>${p.memberIds.length < a.maxTeamSize ? `<button class="text-btn small" data-action="join-team" data-id="${p.id}">Join team →</button>` : badge("Full", "neutral")}</div></div>`).join("")}${`<div class="team-card create-team-card"><h3>Create a new team</h3><form data-form="create-team"><input type="hidden" name="assignmentId" value="${a.id}"><label>Team name<input name="name" required placeholder="e.g. Byte Builders"></label><label>Project topic<input name="topic" required placeholder="What are you working on?"></label><button class="primary-btn full-btn" type="submit">Create team</button></form></div>`}</div></section>`;
+      const aProjects = isCloudMode() ? ui.joinTeams : s.projects.filter(p => p.assignmentId === a.id);
+      lookup = `<section class="panel lookup-panel"><div class="panel-title-row"><div><div class="eyebrow">ASSIGNMENT FOUND</div><h2>${esc(a.title)}</h2><p>${esc(a.courseName)} · Deadline ${fmtDate(a.deadline)} · Max ${a.maxTeamSize} per team</p></div><button class="icon-button" data-action="clear-lookup">×</button></div><div class="team-grid">${aProjects.map(p => { const count = p.memberCount ?? p.memberIds.length; const capacity = p.capacity ?? a.maxTeamSize; return `<div class="team-card static-team-card"><div class="team-card-top">${badge(`${count}/${capacity} members`, count >= capacity ? "warning" : "success")}</div><h3>${esc(p.name)}</h3><p>${esc(p.topic)}</p><div class="team-card-footer"><span>${isCloudMode() ? `${count} joined` : p.memberIds.map(id => esc(shortName(s, id))).join(", ")}</span>${count < capacity ? `<button class="text-btn small" data-action="join-team" data-id="${p.id}">Join team →</button>` : badge("Full", "neutral")}</div></div>`; }).join("")}${`<div class="team-card create-team-card"><h3>Create a new team</h3><form data-form="create-team"><input type="hidden" name="assignmentId" value="${a.id}"><label>Team name<input name="name" required placeholder="e.g. Byte Builders"></label><label>Project topic<input name="topic" required placeholder="What are you working on?"></label><button class="primary-btn full-btn" type="submit">Create team</button></form></div>`}</div></section>`;
     }
   }
   const ownTeams = projects.length ? projects.map(p => renderStudentTeamDetail(s, p, user)).join("") : empty("You haven't joined a team yet", "Enter the assignment code above, then join an existing team or create your own.");
@@ -251,7 +265,15 @@ function renderPortfolio(s, user) {
 
 // ---------- Events ----------
 
-document.addEventListener("click", event => {
+async function refreshConnectedWorkspace() {
+  const session = await getExistingSession();
+  if (!session) throw new Error("Your session expired. Please sign in again.");
+  const workspace = await loadCloudWorkspace(session.user);
+  setCloudWorkspace(workspace);
+  return workspace;
+}
+
+document.addEventListener("click", async event => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
@@ -263,10 +285,13 @@ document.addEventListener("click", event => {
       if (button.dataset.task) ui.selectedTask = button.dataset.task;
       render();
     } else if (action === "logout") {
-      setSessionUser(null); ui.page = ""; ui.authMode = "login"; ui.joinAssignmentId = ""; render();
-    } else if (action === "auth-register") { ui.authMode = "register"; render(); }
+      if (isCloudMode()) await signOutCloud();
+      useDemoWorkspace(); ui.page = ""; ui.authMode = "login"; ui.joinAssignmentId = ""; ui.joinAssignment = null; ui.joinTeams = []; render();
+    } else if (action === "auth-register") { ui.authMode = "register"; ui.authError = ""; render(); }
     else if (action === "auth-login") { ui.authMode = "login"; render(); }
+    else if (action === "auth-demo") { ui.authError = ""; useDemoWorkspace(); ui.authMode = "demo"; render(); }
     else if (action === "reset-demo") {
+      if (isCloudMode()) throw new Error("Connected workspace data cannot be reset from the browser.");
       if (!confirm("Reset all local changes and restore the original demo workspace?")) return;
       const oldUserId = s.sessionUserId;
       resetState();
@@ -285,19 +310,53 @@ document.addEventListener("click", event => {
       if (targetProject) ui.selectedAssignmentId = targetProject.assignmentId;
       ui.page = "Teams"; render();
       document.querySelector(".team-detail-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else if (action === "clear-lookup") { ui.joinAssignmentId = ""; render(); }
-    else if (action === "join-team") {
+    } else if (action === "clear-lookup") {
+      ui.joinAssignmentId = ""; ui.joinAssignment = null; ui.joinTeams = []; render();
+    } else if (action === "join-team") {
       const project = s.projects.find(p => p.id === button.dataset.id);
-      joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
+      if (isCloudMode()) {
+        await joinCloudTeam(button.dataset.id);
+        ui.joinAssignmentId = ""; ui.joinAssignment = null; ui.joinTeams = [];
+        await refreshConnectedWorkspace(); render(); toast("You joined the team. Its shared workspace is ready.");
+      } else {
+        joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
+      }
     } else if (action === "generate-plan") {
       const project = s.projects.find(p => p.id === button.dataset.id);
-      updateState(state => generatePlan(state, project, user)); render(); toast("The plan is generated and assigned.");
+      if (isCloudMode()) {
+        const draft = structuredClone(s);
+        const draftProject = draft.projects.find(p => p.id === project.id);
+        generatePlan(draft, draftProject, user);
+        const newTasks = draft.tasks.filter(t => !s.tasks.some(old => old.id === t.id));
+        await createCloudTaskPlan(project.id, newTasks);
+        await refreshConnectedWorkspace(); render(); toast("The shared plan has been generated and assigned.");
+      } else {
+        updateState(state => generatePlan(state, project, user)); render(); toast("The plan is generated and assigned.");
+      }
     } else if (action === "rebalance") {
       const project = s.projects.find(p => p.id === button.dataset.id);
-      updateState(state => rebalancePlan(state, project, user)); render(); toast("Pending tasks have been re-balanced.");
+      if (isCloudMode()) {
+        const draft = structuredClone(s);
+        const draftProject = draft.projects.find(p => p.id === project.id);
+        rebalancePlan(draft, draftProject, user);
+        const pending = draft.tasks.filter(t => t.projectId === project.id && t.status === "PENDING");
+        await rebalanceCloudPlan(project.id, pending);
+        await refreshConnectedWorkspace(); render(); toast("Pending tasks have been re-balanced across the team.");
+      } else {
+        updateState(state => rebalancePlan(state, project, user)); render(); toast("Pending tasks have been re-balanced.");
+      }
     } else if (action === "release-task") {
       const task = s.tasks.find(t => t.id === button.dataset.id);
-      updateState(state => releaseTask(state, state.tasks.find(t => t.id === task.id), user)); render(); toast("Task released and reassigned.");
+      if (isCloudMode()) {
+        const draft = structuredClone(s);
+        const draftTask = draft.tasks.find(t => t.id === task.id);
+        releaseTask(draft, draftTask, user);
+        const changedTask = draft.tasks.find(t => t.id === task.id);
+        await releaseCloudTask(task.id, changedTask.assigneeId, changedTask.assignReason);
+        await refreshConnectedWorkspace(); render(); toast("Task released and reassigned.");
+      } else {
+        updateState(state => releaseTask(state, state.tasks.find(t => t.id === task.id), user)); render(); toast("Task released and reassigned.");
+      }
     } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
     else if (action === "export-report") { exportReport(s, user); }
@@ -306,7 +365,6 @@ document.addEventListener("click", event => {
 
 document.addEventListener("change", event => {
   const field = event.target;
-  const s = getState();
   if (field.dataset.change === "assignment-select") {
     ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
   } else if (field.dataset.change === "team-select") {
@@ -323,61 +381,126 @@ document.addEventListener("submit", async event => {
   const s = getState();
   const user = currentUser();
   try {
-    if (type === "login") {
+    if (type === "cloud-login") {
+      await signInWithLoginId(data.get("loginId"), data.get("password"));
+      const workspace = await refreshConnectedWorkspace();
+      ui.authMode = "login"; ui.joinAssignmentId = ""; ui.joinAssignment = null; ui.joinTeams = [];
+      ui.page = workspace.profile.role === "TEACHER" ? "Assignments" : "My Work";
+      render(); toast("Signed in. Your shared workspace is ready.");
+    } else if (type === "login") {
+      useDemoWorkspace();
       setSessionUser(String(data.get("userId")));
       ui.page = getCurrentUser()?.role === "TEACHER" ? "Assignments" : "My Work";
       ui.authMode = "login"; ui.joinAssignmentId = ""; render();
     } else if (type === "register") {
-      const loginId = String(data.get("loginId")).trim();
-      if (s.users.some(u => u.loginId.toLowerCase() === loginId.toLowerCase())) throw new Error("That student ID already exists in this browser.");
-      const userObj = { id: uid("user"), loginId, name: String(data.get("name")).trim(), email: String(data.get("email")).trim(), role: "STUDENT" };
-      updateState(state => state.users.push(userObj));
-      setSessionUser(userObj.id); ui.page = "My Work"; render(); toast("Demo student profile created.");
+      const loginId = String(data.get("loginId")).trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,40}$/.test(loginId)) throw new Error("Student ID must use 3–40 letters, numbers, dots, underscores or hyphens.");
+      const result = await registerStudent({ loginId, name: data.get("name"), email: data.get("email"), password: data.get("password") });
+      if (result.session && result.user) {
+        const workspace = await loadCloudWorkspace(result.user);
+        setCloudWorkspace(workspace);
+        ui.page = "My Work"; ui.authMode = "login"; render(); toast("Student account created.");
+      } else {
+        ui.authMode = "login"; render(); toast("Account created. Check your email for the confirmation link, then sign in.", "info");
+      }
     } else if (type === "create-assignment") {
-      const assignment = updateState(state => createAssignment(state, user, {
-        title: data.get("title"), courseName: data.get("courseName") || "", description: data.get("description") || "",
-        templateKey: data.get("templateKey"), startDate: data.get("startDate"), deadline: data.get("deadline"), maxTeamSize: data.get("maxTeamSize")
-      }));
-      ui.selectedAssignmentId = assignment.id; render(); toast(`Assignment created. Join code: ${assignment.joinCode}`);
+      if (isCloudMode()) {
+        const assignment = await createCloudAssignment(user, {
+          title: data.get("title"), courseName: data.get("courseName") || "", description: data.get("description") || "",
+          templateKey: data.get("templateKey"), startDate: data.get("startDate"), deadline: data.get("deadline"), maxTeamSize: data.get("maxTeamSize")
+        });
+        await refreshConnectedWorkspace(); ui.selectedAssignmentId = assignment.id; render(); toast(`Assignment created. Join code: ${assignment.joinCode}`);
+      } else {
+        const assignment = updateState(state => createAssignment(state, user, {
+          title: data.get("title"), courseName: data.get("courseName") || "", description: data.get("description") || "",
+          templateKey: data.get("templateKey"), startDate: data.get("startDate"), deadline: data.get("deadline"), maxTeamSize: data.get("maxTeamSize")
+        }));
+        ui.selectedAssignmentId = assignment.id; render(); toast(`Assignment created. Join code: ${assignment.joinCode}`);
+      }
     } else if (type === "lookup-code") {
-      const assignment = joinableAssignment(s, String(data.get("joinCode")));
-      if (!assignment) throw new Error("No assignment found for that join code.");
-      if (s.projects.some(p => p.assignmentId === assignment.id && p.memberIds.includes(user.id))) throw new Error("You already belong to a team for this assignment.");
-      ui.joinAssignmentId = assignment.id; render();
+      if (isCloudMode()) {
+        const found = await lookupCloudAssignment(String(data.get("joinCode")));
+        ui.joinAssignmentId = found.assignment.id; ui.joinAssignment = found.assignment; ui.joinTeams = found.teams; render();
+      } else {
+        const assignment = joinableAssignment(s, String(data.get("joinCode")));
+        if (!assignment) throw new Error("No assignment found for that join code.");
+        if (s.projects.some(p => p.assignmentId === assignment.id && p.memberIds.includes(user.id))) throw new Error("You already belong to a team for this assignment.");
+        ui.joinAssignmentId = assignment.id; render();
+      }
     } else if (type === "create-team") {
-      const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
-      updateState(state => createTeam(state, user, assignment, data.get("name"), data.get("topic")));
-      ui.joinAssignmentId = ""; render(); toast("Your team space has been created.");
+      if (isCloudMode()) {
+        await createCloudTeam(data.get("assignmentId"), data.get("name"), data.get("topic"));
+        ui.joinAssignmentId = ""; ui.joinAssignment = null; ui.joinTeams = [];
+        await refreshConnectedWorkspace(); render(); toast("Your shared team space has been created.");
+      } else {
+        const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
+        updateState(state => createTeam(state, user, assignment, data.get("name"), data.get("topic")));
+        ui.joinAssignmentId = ""; render(); toast("Your team space has been created.");
+      }
     } else if (type === "save-skills") {
       const projectId = data.get("projectId");
       const checked = [...form.querySelectorAll("input[name='skills']:checked")].map(x => x.value);
-      updateState(state => {
-        const project = state.projects.find(p => p.id === projectId);
-        if (!project.memberIds.includes(user.id)) throw new Error("You are not a member of this team.");
-        project.skills[user.id] = checked;
-      });
-      render(); toast("Your declared skills have been saved.");
+      if (isCloudMode()) {
+        await saveCloudSkills(projectId, user.id, checked);
+        await refreshConnectedWorkspace(); render(); toast("Your declared skills have been saved.");
+      } else {
+        updateState(state => {
+          const project = state.projects.find(p => p.id === projectId);
+          if (!project.memberIds.includes(user.id)) throw new Error("You are not a member of this team.");
+          project.skills[user.id] = checked;
+        });
+        render(); toast("Your declared skills have been saved.");
+      }
     } else if (type === "extra-task") {
       const project = s.projects.find(p => p.id === data.get("projectId"));
       if (project.createdBy !== user.id) throw new Error("Only the team lead can add an extra task.");
-      const task = { id: uid("task"), projectId: project.id, title: String(data.get("title")).trim(), description: "Extra task added by the team lead.", taskType: data.get("taskType"), effortPoints: Number(data.get("effort")), deadline: data.get("deadline"), assigneeId: null, status: "PENDING", reviewRound: 0, assignReason: "Extra task — awaiting assignment", submittedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
-      updateState(state => { state.tasks.push(task); autoAssign(state, project.id, null); });
-      render(); toast("Extra task added and assigned.");
+      if (isCloudMode()) {
+        const draft = structuredClone(s);
+        const task = { id: uid("task"), projectId: project.id, title: String(data.get("title")).trim(), description: "Extra task added by the team lead.", taskType: data.get("taskType"), effortPoints: Number(data.get("effort")), deadline: data.get("deadline"), assigneeId: null, status: "PENDING", reviewRound: 0, assignReason: "Extra task — awaiting assignment", submittedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
+        draft.tasks.push(task); autoAssign(draft, project.id, null);
+        await addCloudTask(project.id, draft.tasks.find(t => t.id === task.id));
+        await refreshConnectedWorkspace(); render(); toast("Extra task added and assigned.");
+      } else {
+        const task = { id: uid("task"), projectId: project.id, title: String(data.get("title")).trim(), description: "Extra task added by the team lead.", taskType: data.get("taskType"), effortPoints: Number(data.get("effort")), deadline: data.get("deadline"), assigneeId: null, status: "PENDING", reviewRound: 0, assignReason: "Extra task — awaiting assignment", submittedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
+        updateState(state => { state.tasks.push(task); autoAssign(state, project.id, null); });
+        render(); toast("Extra task added and assigned.");
+      }
     } else if (type === "log-progress") {
-      updateState(state => logProgress(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("hours"), data.get("note")));
-      ui.selectedTask = data.get("taskId"); render(); toast("Progress update saved.");
+      if (isCloudMode()) {
+        await logCloudProgress(data.get("taskId"), data.get("hours"), data.get("note"));
+        ui.selectedTask = data.get("taskId"); await refreshConnectedWorkspace(); render(); toast("Progress update saved.");
+      } else {
+        updateState(state => logProgress(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("hours"), data.get("note")));
+        ui.selectedTask = data.get("taskId"); render(); toast("Progress update saved.");
+      }
     } else if (type === "submit-task") {
-      updateState(state => submitTask(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("evidence")));
-      render(); toast("Task submitted. Your teammates can now review it.");
+      if (isCloudMode()) {
+        await submitCloudTask(data.get("taskId"), data.get("evidence"));
+        await refreshConnectedWorkspace(); render(); toast("Task submitted. Your teammates can now review it.");
+      } else {
+        updateState(state => submitTask(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("evidence")));
+        render(); toast("Task submitted. Your teammates can now review it.");
+      }
     } else if (type === "cast-vote") {
       const decision = event.submitter?.value || "ACCEPT";
-      updateState(state => castVote(state, state.tasks.find(t => t.id === data.get("taskId")), user, decision, data.get("comment") || ""));
-      render(); toast("Your review has been recorded.");
+      if (isCloudMode()) {
+        const result = await castCloudVote(data.get("taskId"), decision, data.get("comment") || "");
+        await refreshConnectedWorkspace(); render(); toast(result === "COMPLETED" ? "Peer review accepted the task." : result === "REWORK" ? "The task was returned for rework." : "Your review has been recorded.");
+      } else {
+        updateState(state => castVote(state, state.tasks.find(t => t.id === data.get("taskId")), user, decision, data.get("comment") || ""));
+        render(); toast("Your review has been recorded.");
+      }
     } else if (type === "override-task") {
       const decision = event.submitter?.value || "RETURN";
-      updateState(state => teacherDecision(state, state.tasks.find(t => t.id === data.get("taskId")), user, decision, data.get("note")));
-      render(); toast("Teacher decision saved to the audit trail.");
+      if (isCloudMode()) {
+        await teacherCloudDecision(data.get("taskId"), decision, data.get("note"));
+        await refreshConnectedWorkspace(); render(); toast("Teacher decision saved to the audit trail.");
+      } else {
+        updateState(state => teacherDecision(state, state.tasks.find(t => t.id === data.get("taskId")), user, decision, data.get("note")));
+        render(); toast("Teacher decision saved to the audit trail.");
+      }
     } else if (type === "import-roster") {
+      if (isCloudMode()) throw new Error("CSV roster import is still demo-only in v0.2. Use student self-registration and assignment join codes for connected classes.");
       const file = data.get("roster");
       const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
       if (!file || !assignment) throw new Error("Choose an assignment and CSV file.");
@@ -452,6 +575,42 @@ window.addEventListener("kormochitro:changed", () => {
   // useful for local debugging and future storage-adapter integration.
 });
 window.addEventListener("storage", () => render());
+window.addEventListener("focus", async () => {
+  if (!isCloudMode()) return;
+  try { await refreshConnectedWorkspace(); render(); }
+  catch (error) { toast(error.message || "Could not refresh shared data.", "error"); }
+});
 
-loadState();
-render();
+async function bootstrap() {
+  try {
+    const session = await getExistingSession();
+    if (session?.user) {
+      const workspace = await loadCloudWorkspace(session.user);
+      setCloudWorkspace(workspace);
+      ui.page = workspace.profile.role === "TEACHER" ? "Assignments" : "My Work";
+    } else {
+      useDemoWorkspace();
+    }
+  } catch (error) {
+    try { await supabase.auth.signOut({ scope: "local" }); } catch {}
+    useDemoWorkspace();
+    ui.authMode = "login";
+    ui.authError = `The connected database is not ready or could not be reached. ${error.message}`;
+    console.error("Kormochitro could not open the connected workspace:", error);
+  }
+  render();
+}
+
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT" && !session) {
+    useDemoWorkspace();
+    ui.page = "";
+    ui.authMode = "login";
+    ui.joinAssignmentId = "";
+    ui.joinAssignment = null;
+    ui.joinTeams = [];
+    render();
+  }
+});
+
+bootstrap();
