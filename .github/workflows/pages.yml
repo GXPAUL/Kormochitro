@@ -1,0 +1,58 @@
+name: Test and deploy Kormochitro to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Run business-rule tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Rebuild source archive
+        run: cat source/chunks/*.b64 | base64 -d > /tmp/kormochitro-source.zip
+      - name: Verify and extract source
+        run: |
+          unzip -t /tmp/kormochitro-source.zip
+          unzip -q /tmp/kormochitro-source.zip -d app
+      - name: Run automated tests
+        working-directory: app
+        run: npm test
+
+  deploy:
+    name: Publish static app
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+      - name: Rebuild source archive
+        run: cat source/chunks/*.b64 | base64 -d > /tmp/kormochitro-source.zip
+      - name: Extract site
+        run: unzip -q /tmp/kormochitro-source.zip -d site
+      - name: Configure Pages
+        uses: actions/configure-pages@v6.0.0
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

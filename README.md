@@ -1,4 +1,4 @@
-# Kormochitro — Functional Web Prototype
+# Kormochitro — v0.1 Functional Web Prototype
 
 A browser-based prototype based on **Kormochitro v2: Teacher Role, Smart Planning and a Connected MVP**.
 
@@ -41,41 +41,25 @@ A browser-based prototype based on **Kormochitro v2: Teacher Role, Smart Plannin
 - All eligible teammates vote; a majority of ACCEPT votes completes the task, otherwise it returns for rework
 - Completed tasks feed into the portfolio automatically
 
-## Important: hosting and data limitations
-
-This build is a **local-only educational prototype**. It uses browser `localStorage` so the same browser can sign in as a teacher and different students, complete the entire workflow, refresh the page, and retain the data.
-
-It is **not** a shared online system. Two different browsers or devices do not share data. Authentication is simulated by selecting a demo identity; the prototype does not collect passwords. All information is stored in the current browser and can be inspected or reset by its user. Use fictional demo information only.
-
-GitHub Pages serves static website files; it does not run an application server or host PostgreSQL. GitHub also warns against using Pages for sensitive transactions such as password submission. Keep this version as a no-real-data demonstration. A real multi-device deployment needs a separately hosted backend with proper authentication, authorization and database policies. See `DEPLOYMENT.md` and `supabase/schema.sql` for the next-step architecture.
-
 ## Run locally
 
-No build tools are required.
+The `source/chunks/` folder contains the source archive as small base64 text fragments. Rebuild and extract it with:
 
-1. Download or clone this folder.
-2. Run a local static server from this folder, for example:
+```bash
+cat source/chunks/*.b64 | base64 -d > kormochitro-source.zip
+mkdir app
+unzip kormochitro-source.zip -d app
+cd app
+python -m http.server 8000
+```
 
-   ```bash
-   python -m http.server 8000
-   ```
+Open `http://localhost:8000`. Run the automated business-rule tests with Node.js 18+ using `npm test` from the extracted folder.
 
-3. Open `http://localhost:8000`.
+## Demo data and reset
 
-Opening `index.html` directly with `file://` may prevent JavaScript modules from loading, so use a local server.
+The login page lets you select any demo identity. The seeded set includes teacher Dr. Nadia Rahman, nine students, two assignments and three teams in the current assignment. One task is waiting for review, another team has stalled/overdue work, and an earlier assignment contributes accepted work to the portfolio.
 
-## Demo accounts
-
-The login page lets you choose any demo identity. The data set starts with:
-
-- Teacher: Dr. Nadia Rahman (`teacher`)
-- Students: Ayesha Karim (`2026001`), Rafi Hasan (`2026002`), Samiha Noor (`2026003`), plus six additional students
-
-There are two demo assignments and three teams in the current assignment. One task is already waiting for review, a second team has stalled/overdue work, and an earlier assignment contributes accepted work to the portfolio.
-
-## Reset
-
-Use **Reset demo** inside the app to restore the seeded state. Browser storage key: `kormochitro.prototype.v1`.
+Use **Reset demo** inside the app to restore the seeded data. Browser storage key: `kormochitro.prototype.v1`.
 
 ## CSV roster format
 
@@ -89,12 +73,10 @@ StudentID,Name,Email,Team,Topic
 
 The importer is intentionally simple. Use plain CSV without embedded newlines in cells.
 
-## Run the automated business-rule tests
+## Important: hosting and data limitations
 
-Node.js 18+ is sufficient for the test suite. From this folder:
+This build is a **local-only educational prototype**. It uses browser `localStorage` so the same browser can sign in as a teacher and different students, complete the entire workflow, refresh the page, and retain the data.
 
-```bash
-npm test
-```
+It is **not** a shared online system. Two different browsers or devices do not share data. Authentication is simulated by selecting a demo identity; the prototype does not collect passwords. All information is stored in the current browser and can be inspected or reset by its user. Use fictional demo information only.
 
-The web app itself does not need npm install or a bundling step.
+GitHub Pages serves static website files; it does not run an application server or host PostgreSQL. Do not use this prototype with real student names, IDs, emails, passwords, grades or other personal information. A real multi-device deployment needs a separately hosted backend with proper authentication, authorization and database policies. See `DEPLOYMENT.md` and `supabase/schema.sql` in the reconstructed source for the next-step architecture.
