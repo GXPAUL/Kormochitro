@@ -48,7 +48,7 @@ test("student-ID login does not return an account email lookup result", () => {
 
 test("student-ID login reads current named Supabase key dictionaries with legacy fallbacks", () => {
   assert.match(loginFunction, /SUPABASE_SECRET_KEYS/);
-  assert.match(loginFunction, /SUPABASE_PUBLISH AbLe_KEYS/);
+  assert.match(loginFunction, /SUPABASE_PUBLISHABLE_KEYS/);
   assert.match(loginFunction, /keys\.default/);
   assert.match(loginFunction, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(loginFunction, /SUPABASE_ANON_KEY/);
