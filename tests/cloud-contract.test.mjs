@@ -7,6 +7,7 @@ const rosterMigration = await readFile(new URL("../supabase/migrations/202612090
 const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/20261209180055_core_review_integrity.sql", import.meta.url), "utf8");
 const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/20261209180703_rls_helper_isolation.sql", import.meta.url), "utf8");
 const joinCodeMigration = await readFile(new URL("../supabase/migrations/20261209181057_assignment_join_code_gate.sql", import.meta.url), "utf8");
+const submissionMigration = await readFile(new URL("../supabase/migrations/20261210120000_submission_storage.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -175,4 +176,35 @@ test("assignment join code is verified server-side before listing, creating or j
   }
   assert.match(joinCodeMigration, /A failed\/new lookup invalidates any previous assignment proof/);
   assert.match(joinCodeMigration, /Too many assignment-code attempts/);
+});
+
+test("submissions do not require unverifiable hour logs and preserve every round", () => {
+  const legacySubmit = submissionMigration.slice(
+    submissionMigration.indexOf("create or replace function public.submit_task_for_review("),
+    submissionMigration.indexOf("create or replace function public.submit_task_with_evidence(")
+  );
+  const directSubmit = submissionMigration.slice(
+    submissionMigration.indexOf("create or replace function public.submit_task_with_evidence(")
+  );
+  assert.doesNotMatch(legacySubmit, /public\.progress_updates/);
+  assert.doesNotMatch(directSubmit, /public\.progress_updates/);
+  assert.match(submissionMigration, /create table if not exists public\.task_submissions/);
+  assert.match(submissionMigration, /unique \(task_id, round\)/i);
+  assert.match(submissionMigration, /on conflict \(task_id, round\) do nothing/i);
+  assert.match(submissionMigration, /task_submissions_select_related[\s\S]*private\.is_team_member[\s\S]*private\.is_teacher_of_team/);
+  assert.match(submissionMigration, /bucket_id = 'task-submissions'/);
+  assert.match(submissionMigration, /t\.assignee_id = \(select auth\.uid\(\)\)/);
+  assert.match(submissionMigration, /grant execute on function public\.submit_task_with_evidence\([\s\S]*to authenticated/i);
+});
+
+test("student submission UI accepts common documents or a web link without a progress form", () => {
+  assert.match(app, /name="file" type="file" accept="\.pdf,\.doc,\.docx,\.ppt,\.pptx,\.odt,\.odp"/);
+  assert.match(app, /name="webUrl" type="url"/);
+  assert.match(app, /name="note" rows="2" maxlength="2000"/);
+  assert.match(app, /Submit a revised version/);
+  assert.match(app, /function renderTaskSubmissions/);
+  assert.doesNotMatch(app, /data-form="log-progress"/);
+  assert.match(cloud, /MAX_SUBMISSION_BYTES = 20 \* 1024 \* 1024/);
+  assert.match(cloud, /createSignedUrl\(row\.storage_path, 3600\)/);
+  assert.match(cloud, /submit_task_with_evidence/);
 });
