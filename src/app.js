@@ -20,6 +20,30 @@ const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || 
 const statusLabel = status => ({ PENDING: "Pending", IN_PROGRESS: "In progress", IN_REVIEW: "In review", COMPLETED: "Completed" }[status] || status);
 const statusClass = status => `status-${String(status || "pending").toLowerCase()}`;
 const formatHours = n => `${Number(n || 0).toFixed(Number(n || 0) % 1 ? 1 : 0)}h`;
+const safeHttpUrl = value => {
+  try {
+    const parsed = new URL(String(value || ""));
+    return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "";
+  } catch { return ""; }
+};
+function renderSubmissionEntry(s, entry) {
+  const file = entry.signedUrl
+    ? `<a href="${esc(entry.signedUrl)}" target="_blank" rel="noopener noreferrer">${esc(entry.fileName || "Open uploaded file")} ↗</a>`
+    : entry.fileName ? `<span class="muted tiny">${esc(entry.fileName)} · file unavailable</span>` : "";
+  const url = safeHttpUrl(entry.externalUrl);
+  const link = url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open web link ↗</a>` : "";
+  const legacy = entry.legacyReference ? `<p>${esc(entry.legacyReference)}</p>` : "";
+  const note = entry.note ? `<p>${esc(entry.note)}</p>` : "";
+  return `<div class="submission-entry"><div class="submission-entry-head"><b>Round ${entry.round}</b><small>${fmtDateTime(entry.createdAt)} · ${esc(fullName(s, entry.submittedBy))}</small></div><div class="submission-entry-links">${file}${link}</div>${legacy}${note}</div>`;
+}
+function renderTaskSubmissions(s, task, round = null) {
+  const entries = (s.submissions || []).filter(entry => entry.taskId === task.id && (round === null || entry.round === round))
+    .slice().sort((a, b) => a.round - b.round || String(a.createdAt).localeCompare(String(b.createdAt)));
+  if (!entries.length) return task.evidence
+    ? `<div class="evidence-box">${esc(task.evidence)}</div>`
+    : `<span class="muted tiny">No submission attached.</span>`;
+  return `<div class="submission-history">${entries.map(entry => renderSubmissionEntry(s, entry)).join("")}</div>`;
+}
 const badge = (text, cls = "neutral") => `<span class="badge ${cls}">${esc(text)}</span>`;
 const empty = (title, copy) => `<div class="empty-state"><div class="empty-icon">◇</div><h3>${esc(title)}</h3><p>${esc(copy)}</p></div>`;
 const userById = (s, id) => s.users.find(x => x.id === id);
@@ -174,7 +198,7 @@ function renderTeacherTeamDetail(s, project, teacher) {
     const votes = taskVotes(s, t);
     const updates = progressForTask(s, t);
     const loggedHours = updates.reduce((sum, update) => sum + Number(update.hours || 0), 0);
-    const evidence = t.evidence ? `<div class="evidence-box">${esc(t.evidence)}</div>` : `<span class="muted tiny">No submission yet</span>`;
+    const evidence = renderTaskSubmissions(s, t);
     const progressLog = updates.length ? `<details class="teacher-progress-log"><summary>${updates.length} progress update${updates.length === 1 ? "" : "s"} · ${formatHours(loggedHours)}</summary><div class="progress-history">${updates.map(update => `<div class="progress-entry"><span class="progress-entry-dot"></span><div><b>${formatHours(update.hours)} logged</b><small>${fmtDateTime(update.createdAt)} · ${esc(fullName(s, update.memberId))}</small><p>${esc(update.note)}</p></div></div>`).join("")}</div></details>` : `<span class="muted tiny">No progress logged</span>`;
     const canTeacherDecide = t.reviewRound > 0 && ["IN_REVIEW", "IN_PROGRESS"].includes(t.status);
     const teacherDecisionControl = t.status === "COMPLETED"
@@ -239,7 +263,7 @@ function renderPresentation(s, user) {
     const hours = s.progress.filter(p => p.memberId === member.id && mine.some(t => t.id === p.taskId)).reduce((n, p) => n + p.hours, 0);
     return `<tr><td><div class="person-cell"><span class="avatar">${initials(member.name)}</span><div><b>${esc(member.name)}</b><small>${member.id === project.createdBy ? "Team lead" : "Member"}</small></div></div></td><td>${done.length}/${mine.length}</td><td><b>${Math.round(effort / totalEffort * 100)}%</b></td><td>${formatHours(hours)}</td><td>${first}%</td></tr>`;
   }).join("");
-  const evidence = tasks.filter(t => t.evidence).map(t => `<div class="evidence-row"><span class="evidence-check">✓</span><div><b>${esc(t.title)}</b><small>${esc(fullName(s, t.assigneeId))} · ${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</small><p>${esc(t.evidence)}</p></div></div>`).join("");
+  const evidence = tasks.filter(t => t.evidence || (s.submissions || []).some(entry => entry.taskId === t.id)).map(t => `<div class="evidence-row"><span class="evidence-check">✓</span><div><b>${esc(t.title)}</b><small>${esc(fullName(s, t.assigneeId))} · ${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</small>${renderTaskSubmissions(s, t)}</div></div>`).join("");
   return `${pageHeading("TEACHER WORKSPACE", "Presentation", "A contribution summary that helps you ask the right questions.", assignmentSelect)}<div class="presentation-controls"><div><label>Presenting team</label><select data-change="team-select" class="compact-select">${projects.map(p => `<option value="${p.id}" ${p.id === project.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div><div class="present-topic"><span class="eyebrow">PROJECT TOPIC</span><b>${esc(project.topic)}</b></div></div><section class="panel"><div class="panel-title-row"><div><h2>Contribution summary</h2><p>Work assigned to each member, based on saved task records.</p></div>${badge(`${teamCompletion(s, project)}% team completion`, "success")}</div><div class="table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Tasks done</th><th>Effort share</th><th>Hours logged</th><th>First-time acceptance</th></tr></thead><tbody>${rows}</tbody></table></div></section><section class="panel"><div class="section-heading"><div><h2>Submitted evidence</h2><p>Open the underlying work during the presentation.</p></div></div>${evidence || empty("No submitted evidence yet", "Evidence appears here after a student submits a task.")}</section>`;
 }
 
@@ -304,14 +328,18 @@ function renderStudentTasks(s, user) {
 }
 
 function renderProgress(s, user) {
-  const tasks = ownTasks(s, user).filter(t => ["PENDING", "IN_PROGRESS"].includes(t.status));
+  const tasks = ownTasks(s, user).filter(t => ["PENDING", "IN_PROGRESS", "IN_REVIEW"].includes(t.status));
   const chosen = tasks.find(t => t.id === ui.selectedTask) || tasks[0];
-  if (!tasks.length) return `${pageHeading("STUDENT WORKSPACE", "Progress", "Log meaningful work as it happens, then submit clear evidence.")}${empty("No task to update", "Your assigned pending and in-progress tasks will appear here.")}`;
-  const progress = progressForTask(s, chosen);
+  if (!tasks.length) return `${pageHeading("STUDENT WORKSPACE", "Submit work", "Choose an assigned task and attach the work when it is ready.")}${empty("No task to submit", "Your assigned pending tasks will appear here.")}`;
   const reviewHistory = taskVotes(s, chosen);
-  const feedback = reviewHistory.length ? `<section class="panel review-feedback-panel"><div class="section-heading"><div><h2>Peer review feedback</h2><p>Use your teammates' previous-round decisions to guide the next submission.</p></div></div><div class="review-feedback-list">${reviewHistory.map(v => `<div class="audit-row"><span class="audit-mark">${v.decision === "ACCEPT" ? "✓" : v.decision === "REJECT" ? "×" : "↻"}</span><div><b>${esc(fullName(s, v.reviewerId))} · ${esc(v.decision.replaceAll("_", " "))}</b><small>Round ${v.round} · ${fmtDateTime(v.createdAt)}</small><p>${esc(v.comment || (v.decision === "ACCEPT" ? "Accepted without additional comment." : "No comment recorded."))}</p></div></div>`).join("")}</div></section>` : "";
-  const priorEvidence = chosen.reviewRound > 0 && chosen.evidence ? `<section class="panel prior-evidence-panel"><div class="section-heading"><div><h2>Previous submission</h2><p>Evidence from review round ${chosen.reviewRound}. Use it as a reference while preparing your revision.</p></div></div><div class="evidence-box">${esc(chosen.evidence)}</div></section>` : "";
-  return `${pageHeading("STUDENT WORKSPACE", "Progress", "Log meaningful work as it happens, then submit clear evidence.")}<div class="progress-layout"><section class="panel task-picker-panel"><div class="eyebrow">SELECT A TASK</div>${tasks.map(t => `<button class="task-pick ${t.id === chosen.id ? "active" : ""}" data-action="pick-task" data-id="${t.id}"><b>${esc(t.title)}</b><small>${esc(projectForTask(s, t)?.name || "Team")} · ${fmtDate(t.deadline)}</small>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</button>`).join("")}</section><div class="progress-main"><section class="panel selected-task-panel"><div class="task-type-line">${badge(chosen.taskType, "indigo")} ${badge(`${chosen.effortPoints} effort points`, "neutral")}</div><h2>${esc(chosen.title)}</h2><p>${esc(chosen.description)}</p><div class="selected-task-meta"><span>Deadline <b>${fmtDate(chosen.deadline)}</b></span><span>Team <b>${esc(projectForTask(s, chosen)?.name || "—")}</b></span></div></section>${feedback}${priorEvidence}<section class="panel"><div class="section-heading"><div><h2>Log progress</h2><p>The first update moves a task from Pending to In progress.</p></div></div><form data-form="log-progress" class="inline-form"><input type="hidden" name="taskId" value="${chosen.id}"><label>Hours<input name="hours" type="number" min="0.25" step="0.25" placeholder="1.5" required></label><label class="flex-label">What did you do?<input name="note" placeholder="Describe the work completed..." required></label><button type="submit" class="primary-btn">Save update</button></form><div class="progress-history">${progress.length ? progress.slice().reverse().map(p => `<div class="progress-entry"><span class="progress-entry-dot"></span><div><b>${formatHours(p.hours)} logged</b><small>${fmtDateTime(p.createdAt)} · ${esc(fullName(s, p.memberId))}</small><p>${esc(p.note)}</p></div></div>`).join("") : `<span class="muted tiny">No progress updates yet.</span>`}</div></section><section class="panel submit-panel"><div class="section-heading"><div><h2>Submit for review</h2><p>Attach evidence teammates can use to check your work.</p></div></div><form data-form="submit-task"><input type="hidden" name="taskId" value="${chosen.id}"><label>Evidence / link / file reference<textarea name="evidence" rows="3" required placeholder="Paste a link, describe the steps, or name the file..."></textarea></label><button class="primary-btn" type="submit">Submit for peer review <span>→</span></button></form></section></div></div>`;
+  const feedback = reviewHistory.length ? `<section class="panel review-feedback-panel"><div class="section-heading"><div><h2>Peer review feedback</h2><p>Use your teammates' decisions to guide revisions.</p></div></div><div class="review-feedback-list">${reviewHistory.map(v => `<div class="audit-row"><span class="audit-mark">${v.decision === "ACCEPT" ? "✓" : v.decision === "REJECT" ? "×" : "↻"}</span><div><b>${esc(fullName(s, v.reviewerId))} · ${esc(v.decision.replaceAll("_", " "))}</b><small>Round ${v.round} · ${fmtDateTime(v.createdAt)}</small><p>${esc(v.comment || (v.decision === "ACCEPT" ? "Accepted without additional comment." : "No comment recorded."))}</p></div></div>`).join("")}</div></section>` : "";
+  const priorEvidence = (s.submissions || []).some(entry => entry.taskId === chosen.id) || chosen.evidence
+    ? `<section class="panel prior-evidence-panel"><div class="section-heading"><div><h2>Submission history</h2><p>Each version stays available while your team reviews the work.</p></div></div>${renderTaskSubmissions(s, chosen)}</section>`
+    : "";
+  const submitPanel = chosen.status === "IN_REVIEW"
+    ? `<section class="panel submit-panel"><div class="section-heading"><div><h2>Submitted</h2><p>Your work is with your teammates for review. You can submit another version after changes are requested.</p></div>${badge("In review", "warning")}</div></section>`
+    : `<section class="panel submit-panel"><div class="section-heading"><div><h2>${chosen.reviewRound ? "Submit a revised version" : "Submit your work"}</h2><p>Upload a document or paste a web link. You can add both and include a short note.</p></div></div><form data-form="submit-task" class="submission-form" enctype="multipart/form-data"><input type="hidden" name="taskId" value="${chosen.id}"><label>Document or presentation <span class="muted tiny">PDF, DOC/DOCX, PPT/PPTX, ODT or ODP · max 20 MB</span><input name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.odt,.odp"></label><label>Web link <span class="muted tiny">Optional when a file is attached</span><input name="webUrl" type="url" placeholder="https://drive.google.com/..."></label><label>Submission note <span class="muted tiny">Optional</span><textarea name="note" rows="2" maxlength="2000" placeholder="What should your reviewers look at?"></textarea></label>${isCloudMode() ? "" : `<p class="muted tiny">Local demo mode supports link submissions only. Sign in to the connected workspace to upload files.</p>`}<button class="primary-btn" type="submit">Submit for review <span>→</span></button></form></section>`;
+  return `${pageHeading("STUDENT WORKSPACE", "Submit work", "Pick an assigned task, attach your work and send it for review.")}<div class="progress-layout"><section class="panel task-picker-panel"><div class="eyebrow">YOUR ASSIGNED TASKS</div>${tasks.map(t => `<button class="task-pick ${t.id === chosen.id ? "active" : ""}" data-action="pick-task" data-id="${t.id}"><b>${esc(t.title)}</b><small>${esc(projectForTask(s, t)?.name || "Team")} · ${fmtDate(t.deadline)}</small>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</button>`).join("")}</section><div class="progress-main"><section class="panel selected-task-panel"><div class="task-type-line">${badge(chosen.taskType, "indigo")} ${badge(`${chosen.effortPoints} effort points`, "neutral")}</div><h2>${esc(chosen.title)}</h2><p>${esc(chosen.description)}</p><div class="selected-task-meta"><span>Deadline <b>${fmtDate(chosen.deadline)}</b></span><span>Team <b>${esc(projectForTask(s, chosen)?.name || "—")}</b></span></div></section>${feedback}${priorEvidence}${submitPanel}</div></div>`;
 }
 
 function renderReviews(s, user) {
@@ -324,7 +352,7 @@ function renderReviewCard(s, task, user) {
   const project = projectForTask(s, task);
   const votes = taskVotes(s, task).filter(v => v.round === task.reviewRound);
   const reviewers = project.memberIds.filter(id => id !== task.assigneeId);
-  return `<section class="panel review-card"><div class="review-card-head"><div><div class="eyebrow">${esc(project.name)} · ROUND ${task.reviewRound}</div><h2>${esc(task.title)}</h2><p>Submitted by ${esc(fullName(s, task.assigneeId))} · ${fmtDateTime(task.submittedAt)}</p></div>${badge("Review needed", "warning")}</div><div class="evidence-box review-evidence"><span class="evidence-label">SUBMITTED EVIDENCE</span>${esc(task.evidence || "No evidence attached")}</div><div class="vote-status"><span class="tiny muted">VOTES SO FAR</span><div class="vote-avatars">${reviewers.map(id => { const v = votes.find(v => v.reviewerId === id); return `<span class="vote-avatar ${v ? v.decision.toLowerCase() : "waiting"}" title="${esc(fullName(s, id))}">${v ? v.decision === "ACCEPT" ? "✓" : v.decision === "REJECT" ? "×" : "…" : initials(fullName(s, id))}</span>`; }).join("")}<small>${votes.length}/${reviewers.length} submitted</small></div></div><form data-form="cast-vote" class="vote-form"><input type="hidden" name="taskId" value="${task.id}"><label>Feedback <span class="muted tiny">Required unless accepting</span><input name="comment" placeholder="What is good, or what needs work?"></label><div class="vote-actions"><button class="outline-btn" type="submit" name="decision" value="NEEDS_CHANGES">Needs changes</button><button class="danger-outline-btn" type="submit" name="decision" value="REJECT">Reject</button><button class="primary-btn" type="submit" name="decision" value="ACCEPT">Accept work <span>✓</span></button></div></form></section>`;
+  return `<section class="panel review-card"><div class="review-card-head"><div><div class="eyebrow">${esc(project.name)} · ROUND ${task.reviewRound}</div><h2>${esc(task.title)}</h2><p>Submitted by ${esc(fullName(s, task.assigneeId))} · ${fmtDateTime(task.submittedAt)}</p></div>${badge("Review needed", "warning")}</div><div class="evidence-box review-evidence"><span class="evidence-label">SUBMITTED EVIDENCE</span>${renderTaskSubmissions(s, task, task.reviewRound)}</div><div class="vote-status"><span class="tiny muted">VOTES SO FAR</span><div class="vote-avatars">${reviewers.map(id => { const v = votes.find(v => v.reviewerId === id); return `<span class="vote-avatar ${v ? v.decision.toLowerCase() : "waiting"}" title="${esc(fullName(s, id))}">${v ? v.decision === "ACCEPT" ? "✓" : v.decision === "REJECT" ? "×" : "…" : initials(fullName(s, id))}</span>`; }).join("")}<small>${votes.length}/${reviewers.length} submitted</small></div></div><form data-form="cast-vote" class="vote-form"><input type="hidden" name="taskId" value="${task.id}"><label>Feedback <span class="muted tiny">Required unless accepting</span><input name="comment" placeholder="What is good, or what needs work?"></label><div class="vote-actions"><button class="outline-btn" type="submit" name="decision" value="NEEDS_CHANGES">Needs changes</button><button class="danger-outline-btn" type="submit" name="decision" value="REJECT">Reject</button><button class="primary-btn" type="submit" name="decision" value="ACCEPT">Accept work <span>✓</span></button></div></form></section>`;
 }
 
 function renderPortfolio(s, user) {
@@ -572,12 +600,22 @@ document.addEventListener("submit", async event => {
         ui.selectedTask = data.get("taskId"); render(); toast("Progress update saved.");
       }
     } else if (type === "submit-task") {
+      const task = s.tasks.find(t => t.id === data.get("taskId"));
+      const fileValue = data.get("file");
+      const file = fileValue && fileValue.size > 0 ? fileValue : null;
+      const externalUrl = String(data.get("webUrl") || "").trim();
+      const note = String(data.get("note") || "").trim();
+      if (!task) throw new Error("Task not found.");
       if (isCloudMode()) {
-        await submitCloudTask(data.get("taskId"), data.get("evidence"));
-        await refreshConnectedWorkspace(); render(); toast("Task submitted. Your teammates can now review it.");
+        const project = projectForTask(s, task);
+        await submitCloudTask(task, project, { file, externalUrl, note });
+        ui.selectedTask = task.id;
+        await refreshConnectedWorkspace(); render(); toast("Submission saved. Your teammates can now review it.");
       } else {
-        updateState(state => submitTask(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("evidence")));
-        render(); toast("Task submitted. Your teammates can now review it.");
+        if (file) throw new Error("File uploads require the connected workspace. Submit a web link in the local demo.");
+        updateState(state => submitTask(state, state.tasks.find(t => t.id === task.id), user, { externalUrl, note }));
+        ui.selectedTask = task.id;
+        render(); toast("Submission saved. Your teammates can now review it.");
       }
     } else if (type === "cast-vote") {
       const decision = event.submitter?.value || "ACCEPT";
