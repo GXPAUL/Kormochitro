@@ -34,10 +34,10 @@ The teacher does not create every task, distribute individual work, chase routin
 3. Declare a small set of skills as planning hints.
 4. The team lead generates the template-based task plan. Kormochitro assigns owners and deadlines.
 5. When work is ready, the student opens the assigned task and submits a document, a web link, or both. A short submission note is optional. No hour log or progress entry is required.
-7. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback. Review resolves once a strict majority accepts, or once an acceptance majority is mathematically impossible; a silent reviewer cannot indefinitely block the task.
-8. When a review round returns work for rework, the author can see every reviewer's decision, feedback, timestamp and the previous submitted evidence before resubmitting.
-9. Teacher overrides require a prior student submission and a recorded reason. A teacher may decide while a submitted task is in review or has been returned for rework; a Pending task cannot be accepted without evidence.
-10. Accepted work updates the contribution record.
+6. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback. Review resolves once a strict majority accepts, or once an acceptance majority is mathematically impossible; a silent reviewer cannot indefinitely block the task.
+7. When a review round returns work for rework, the author can see every reviewer's decision, feedback, timestamp and the previous submitted evidence before resubmitting.
+8. Teacher overrides require a prior student submission and a recorded reason. A teacher may decide while a submitted task is in review or has been returned for rework; a Pending task cannot be accepted without evidence.
+9. Accepted work updates the contribution record.
 
 ## 3. What the teacher must be able to see
 
@@ -64,7 +64,7 @@ A release is not core-complete until this full flow passes with at least one tea
 4. A student submits a document or web link directly, without entering hours or completing a separate progress form.
 5. Another team member can review but cannot review their own submission. Votes and feedback are stored; the task state changes correctly when the review round resolves.
 6. If the review returns the task, the author can see decisions, comments, timestamps and the previous submitted evidence before revising it.
-7. The teacher can see evidence, progress notes, timestamped votes and the audit trail, and can override a task only with a reason.
+7. The teacher can open submitted files/links, inspect submission versions, timestamped votes and the audit trail, and can override a task only with a reason.
 8. The teacher can inspect member contribution indicators and export the class report.
 9. Both student and teacher can reload the workspace and see the saved state.
 10. Role and assignment boundaries prevent students from performing teacher actions or viewing unrelated class data.
