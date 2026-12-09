@@ -94,10 +94,12 @@ test("teacher inspection exposes progress notes and timestamped peer decisions",
   assert.match(app, /v\.comment/);
 });
 
-test("students can see previous peer-review feedback when a task is returned", () => {
+test("students can see previous peer-review feedback and evidence when a task is returned", () => {
   assert.match(app, /const reviewHistory = taskVotes\(s, chosen\)/);
   assert.match(app, /Peer review feedback/);
   assert.match(app, /Changes requested/);
+  assert.match(app, /const priorEvidence = chosen\.reviewRound > 0 && chosen\.evidence/);
+  assert.match(app, /Previous submission/);
   assert.match(app, /fmtDateTime\(v\.createdAt\)/);
 });
 
