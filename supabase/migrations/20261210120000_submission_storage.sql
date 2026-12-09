@@ -35,6 +35,20 @@ create table if not exists public.task_submissions (
 create index if not exists task_submissions_task_round_idx
   on public.task_submissions(task_id, round desc);
 
+-- Preserve evidence submitted before versioned submissions were introduced.
+insert into public.task_submissions(task_id, round, submitted_by, legacy_reference, created_at)
+select
+  t.id,
+  t.review_round,
+  t.assignee_id,
+  trim(t.evidence),
+  coalesce(t.submitted_at, t.created_at, now())
+from public.tasks t
+where t.review_round > 0
+  and t.assignee_id is not null
+  and length(trim(coalesce(t.evidence, ''))) > 0
+on conflict (task_id, round) do nothing;
+
 alter table public.task_submissions enable row level security;
 
 drop policy if exists task_submissions_select_related on public.task_submissions;
