@@ -86,3 +86,17 @@ test("connected roster client calls the validated import RPC", async () => {
   assert.match(cloud, /export async function importCloudRoster/);
   assert.match(cloud, /rpc\("import_assignment_roster"/);
 });
+
+test("teacher inspection exposes progress notes and timestamped peer decisions", () => {
+  assert.match(app, /const updates = progressForTask\(s, t\)/);
+  assert.match(app, /teacher-progress-log/);
+  assert.match(app, /fmtDateTime\(v\.createdAt\)/);
+  assert.match(app, /v\.comment/);
+});
+
+test("students can see previous peer-review feedback when a task is returned", () => {
+  assert.match(app, /const reviewHistory = taskVotes\(s, chosen\)/);
+  assert.match(app, /Peer review feedback/);
+  assert.match(app, /Changes requested/);
+  assert.match(app, /fmtDateTime\(v\.createdAt\)/);
+});
