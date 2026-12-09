@@ -4,6 +4,13 @@ Kormochitro is a student teamwork workspace for assignment planning, skill-aware
 
 ## Versions
 
+### v0.3 — Feature completion
+
+- Connected CSV roster import for students who already have Kormochitro accounts. Student ID and email must match; team capacity and assignment ownership are checked in one database transaction.
+- Teacher Student Records page with assignment filtering, cross-team contribution history within the teacher's workspace, and declared-versus-verified skill records.
+- Team members can see each other's declared skills instead of only a skill count.
+- Downloadable CSV header template and validation for quoted fields, duplicate IDs/emails, malformed rows and inconsistent team topics.
+
 ### v0.2 — Connected MVP
 
 - Supabase Auth registration and sign-in (email or student ID)
@@ -23,18 +30,25 @@ The local demo remains available from the sign-in screen. It uses fictional samp
 - App UI and actions: `src/app.js`
 - Supabase client: `src/supabase-client.js`
 - Connected data adapter and RPC calls: `src/cloud.js`
-- Database migration: `supabase/migrations/202612080001_connected_mvp.sql`
+- CSV parser and validation: `src/roster.js`
+- Database migration 001: `supabase/migrations/202612080001_connected_mvp.sql`
+- Database migration 002: `supabase/migrations/202612090001_roster_import.sql`
 - Student-ID login Edge Function: `supabase/functions/login-by-id/index.ts`
-- Setup steps: `SUPABASE_SETUP.md`
+- Setup steps and connected smoke tests: `SUPABASE_SETUP.md`
+
+## Roster import rules
+
+Roster import matches existing student accounts; it does not create Auth users or temporary passwords. Every student must register first. The Student ID and email in the CSV must match that student's profile. The database validates all rows, assignment ownership, duplicate identifiers, team topics and capacity before writing anything. A rejected import does not partially apply.
 
 ## Security notes
 
-The browser uses only the Supabase publishable key. Never commit a Supabase secret/service-role key. RLS is enabled for every application table, and task/progress/review writes are routed through checked Postgres functions rather than direct table writes. Public registration creates Students only; a trusted administrator must promote teacher profiles.
+The browser uses only the Supabase publishable key. Never commit a Supabase secret/service-role key. RLS is enabled for every application table, and task/progress/review/roster writes are routed through checked Postgres functions rather than direct table writes. Public registration creates Students only; a trusted administrator must promote teacher profiles.
 
 ## Local checks
 
 ```bash
 npm test
+npm run check
 ```
 
-The unit tests cover the existing planning and workflow engine. They do not replace applying the Supabase migration and completing the connected workflow smoke test in `SUPABASE_SETUP.md`.
+Automated tests do not replace applying the Supabase migrations and completing the connected workflow smoke test in `SUPABASE_SETUP.md`.
