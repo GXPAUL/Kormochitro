@@ -87,12 +87,12 @@ Use three separate browser profiles (or two separate browsers plus a private win
 4. Sign in as Student A, use the join code and create a team. The backend must reject attempts to create or browse teams using only an assignment UUID without a recent valid code lookup.
 5. Sign in as Student B, use the same code and join that team. The backend must reject joining by team UUID until that student has independently verified the assignment join code.
 6. As the team lead, generate a plan. Confirm both students see the same task owners and deadlines after reload.
-7. As the assigned student, log hours and a meaningful progress note, then submit evidence.
+7. As the assigned student, submit a PDF/Office document or web link directly. No hours or separate progress entry should be required.
 8. As the other student, vote **Needs changes** and enter concrete feedback.
-9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Add another progress note if appropriate, then resubmit revised evidence.
+9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Submit the revised file/link directly; a new hour log must not be required.
 10. As the reviewer, accept the revised submission. Confirm the task becomes Completed without waiting for any additional silent reviewers once a strict acceptance majority is reached; the accepted result survives reload.
-11. Sign in as Teacher. Open **Monitor → Teams**, inspect the task evidence, expand its progress log, inspect timestamped peer votes and the audit trail. Verify the teacher can see the progress note, hours, author and time.
-12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and hours. Open **Reports** and export the class CSV.
+11. Sign in as Teacher. Open **Monitor → Teams**, open the student's submitted file/link, inspect timestamped peer votes and the audit trail. Any progress/hour records shown are legacy history only; new submissions do not create them.
+12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and accepted work. Open **Reports** and export the class CSV.
 13. Attempt a self-review and a student-side teacher override; both must be rejected. As Teacher, confirm a Pending task cannot be accepted before student evidence exists, but a submitted or returned task can be decided with a reason. Confirm each account sees only its authorized assignments and teams.
 
 The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries. This connected multi-account flow is the release gate; the automated tests do not substitute for it.
@@ -106,7 +106,7 @@ Only run this after applying migration 002:
 3. Import it from **Assignments** and confirm team size and memberships.
 4. Repeat the import and confirm duplicate memberships are not created.
 
-## 7. Direct task submissions
+## 10. Direct task submissions
 
 The submission workflow is available on the `simplified-submissions` branch and requires the new migration:
 
