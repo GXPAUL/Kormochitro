@@ -195,6 +195,7 @@ test("submissions do not require unverifiable hour logs and preserve every round
   assert.match(submissionMigration, /on conflict \(task_id, round\) do nothing/i);
   assert.match(submissionMigration, /task_submissions_select_related[\s\S]*private\.is_team_member[\s\S]*private\.is_teacher_of_team/);
   assert.match(submissionMigration, /bucket_id = 'task-submissions'/);
+  assert.match(submissionMigration, /sub\.submitted_by::text = \(storage\.foldername\(name\)\)\[4\]/);
   assert.match(submissionMigration, /t\.assignee_id = \(select auth\.uid\(\)\)/);
   assert.match(submissionMigration, /grant execute on function public\.submit_task_with_evidence\([\s\S]*to authenticated/i);
 });
