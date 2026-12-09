@@ -120,7 +120,7 @@ test("core database workflow enforces author, reviewer and teacher boundaries", 
   assert.match(vote, /v_accepts >= v_required_accepts/);
   assert.match(vote, /v_accepts \+ v_remaining < v_required_accepts/);
   assert.match(override, /a\.teacher_id=auth\.uid\(\)/);
-  assert.match(override, /p\.role = 'TEACHER'/);
+  assert.match(override, /p\.role\s*=\s*'TEACHER'/);
   assert.match(override, /review_round < 1/);
   assert.match(override, /status not in \('IN_REVIEW','IN_PROGRESS'\)/);
   assert.match(override, /length\(trim\(coalesce\(p_note,''\)\)\)=0/);
