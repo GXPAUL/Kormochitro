@@ -60,7 +60,17 @@ export function parseRosterCsv(text) {
   if (matrix.length < 2) throw new Error("The CSV does not contain any student rows.");
 
   const headers = matrix[0].map(normalizeHeader);
-  const columns = Object.fromEntries(REQUIRED_HEADERS.map(name => [name, headers.indexOf(name)]));
+  const aliases = {
+    studentid: ["studentid", "studentnumber", "sid"],
+    name: ["name", "fullname", "studentname"],
+    email: ["email", "emailaddress"],
+    team: ["team", "teamname", "group"],
+    topic: ["topic", "projecttopic"]
+  };
+  const columns = Object.fromEntries(REQUIRED_HEADERS.map(name => [
+    name,
+    headers.findIndex(header => aliases[name].includes(header))
+  ]));
   for (const name of REQUIRED_HEADERS) {
     if (columns[name] < 0) throw new Error(`Missing CSV column: ${name === "studentid" ? "StudentID" : name[0].toUpperCase() + name.slice(1)}`);
   }
