@@ -132,7 +132,7 @@ create policy task_submissions_read_team_and_teacher
           and t.id::text = (storage.foldername(name))[3]
           and tm.id::text = (storage.foldername(name))[2]
           and tm.assignment_id::text = (storage.foldername(name))[1]
-          and t.assignee_id::text = (storage.foldername(name))[4]
+          and sub.submitted_by::text = (storage.foldername(name))[4]
           and (private.is_team_member(tm.id) or private.is_teacher_of_team(tm.id))
       )
     )
