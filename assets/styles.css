@@ -503,3 +503,24 @@ code { background: #f1f3f8; border-radius: 4px; padding: 2px 4px; font-size: 9px
 .review-feedback-panel { margin: 0; }
 .review-feedback-panel .audit-row:first-child { padding-top: 0; }
 .review-feedback-panel .audit-row:last-child { border-bottom: 0; }
+
+
+/* Direct, versioned task submissions */
+.submission-form { display: grid; gap: 13px; }
+.submission-form label { display: grid; gap: 6px; color: #56637b; font-size: 10px; font-weight: 700; }
+.submission-form label > span { font-weight: 500; }
+.submission-form input[type="file"] { width: 100%; padding: 10px; border: 1px dashed #d8deeb; border-radius: 7px; background: #fafbfe; color: #596781; font-size: 10px; }
+.submission-form input[type="url"], .submission-form textarea { width: 100%; }
+.submission-history { display: grid; gap: 9px; }
+.submission-entry { border: 1px solid #e8ecf4; border-radius: 8px; padding: 10px 12px; background: #fbfcfe; }
+.submission-entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 7px; }
+.submission-entry-head b { color: #35415b; font-size: 10px; }
+.submission-entry-head small { color: #929bad; font-size: 8px; }
+.submission-entry-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.submission-entry a { color: #5264ba; font-size: 10px; font-weight: 700; text-decoration: none; }
+.submission-entry a:hover { text-decoration: underline; }
+.submission-entry p { color: #69758b; font-size: 9px; line-height: 1.5; margin: 7px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .submission-form .primary-btn { width: 100%; }
+  .submission-entry-head { flex-direction: column; }
+}
