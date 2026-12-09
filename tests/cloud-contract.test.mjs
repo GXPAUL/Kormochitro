@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../supabase/migrations/202612080001_connected_mvp.sql", import.meta.url), "utf8");
 const rosterMigration = await readFile(new URL("../supabase/migrations/202612090001_roster_import.sql", import.meta.url), "utf8");
+const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/202612090002_review_integrity.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -106,8 +107,8 @@ test("students can see previous peer-review feedback and evidence when a task is
 test("core database workflow enforces author, reviewer and teacher boundaries", () => {
   const logProgress = migration.slice(migration.indexOf("create or replace function public.log_task_progress("), migration.indexOf("create or replace function public.submit_task_for_review("));
   const submit = migration.slice(migration.indexOf("create or replace function public.submit_task_for_review("), migration.indexOf("create or replace function public.cast_task_review_vote("));
-  const vote = migration.slice(migration.indexOf("create or replace function public.cast_task_review_vote("), migration.indexOf("create or replace function public.teacher_override_task("));
-  const override = migration.slice(migration.indexOf("create or replace function public.teacher_override_task("), migration.indexOf("-- Explicit grants"));
+  const vote = reviewIntegrityMigration.slice(reviewIntegrityMigration.indexOf("create or replace function public.cast_task_review_vote("), reviewIntegrityMigration.indexOf("create or replace function public.teacher_override_task("));
+  const override = reviewIntegrityMigration.slice(reviewIntegrityMigration.indexOf("create or replace function public.teacher_override_task("));
   assert.match(logProgress, /v_task\.assignee_id is distinct from auth\.uid\(\)/);
   assert.match(logProgress, /v_task\.status not in \('PENDING','IN_PROGRESS'\)/);
   assert.match(submit, /v_task\.assignee_id is distinct from auth\.uid\(\)/);
@@ -115,7 +116,19 @@ test("core database workflow enforces author, reviewer and teacher boundaries", 
   assert.match(vote, /v_task\.assignee_id=auth\.uid\(\)/);
   assert.match(vote, /public\.team_members where team_id=v_task\.team_id and user_id=auth\.uid\(\)/);
   assert.match(vote, /p_decision <> 'ACCEPT'.*length\(trim\(coalesce\(p_comment,''\)\)\)=0/s);
+  assert.match(vote, /v_required_accepts := \(v_members \/ 2\) \+ 1/);
+  assert.match(vote, /v_accepts >= v_required_accepts/);
+  assert.match(vote, /v_accepts \+ v_remaining < v_required_accepts/);
   assert.match(override, /a\.teacher_id=auth\.uid\(\)/);
+  assert.match(override, /p\.role\s*=\s*'TEACHER'/);
+  assert.match(override, /review_round < 1/);
+  assert.match(override, /status not in \('IN_REVIEW','IN_PROGRESS'\)/);
   assert.match(override, /length\(trim\(coalesce\(p_note,''\)\)\)=0/);
   assert.match(migration, /unique \(task_id, round, reviewer_id\)/i);
+});
+
+test("teacher UI only offers overrides after a task has been submitted for review", () => {
+  assert.match(app, /const canTeacherDecide = t\.reviewRound > 0 && \["IN_REVIEW", "IN_PROGRESS"\]\.includes\(t\.status\)/);
+  assert.match(app, /Awaiting first submission/);
+  assert.match(app, /teacherDecisionControl/);
 });

@@ -35,9 +35,10 @@ The teacher does not create every task, distribute individual work, chase routin
 4. The team lead generates the template-based task plan. Kormochitro assigns owners and deadlines.
 5. Each student records hours and a short progress note against their assigned task.
 6. The student submits evidence for review.
-7. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback.
+7. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback. Review resolves once a strict majority accepts, or once an acceptance majority is mathematically impossible; a silent reviewer cannot indefinitely block the task.
 8. When a review round returns work for rework, the author can see every reviewer's decision, feedback, timestamp and the previous submitted evidence before resubmitting.
-9. Accepted work updates the contribution record.
+9. Teacher overrides require a prior student submission and a recorded reason. A teacher may decide while a submitted task is in review or has been returned for rework; a Pending task cannot be accepted without evidence.
+10. Accepted work updates the contribution record.
 
 ## 3. What the teacher must be able to see
 
@@ -92,8 +93,8 @@ Personal Portfolio may remain available as a subordinate record, but it is not a
 - Assignment creation, join codes, team creation/joining and capacity rules.
 - Template-based plan generation and automatic task allocation.
 - Task ownership, due dates, progress hours/notes and evidence submission.
-- Peer review with author exclusion, feedback and state transitions.
-- Teacher review/override with mandatory reason and audit history.
+- Peer review with author exclusion, feedback and majority/impossibility resolution.
+- Teacher review/override with mandatory prior evidence, current Teacher role, reason and audit history.
 - Attention flags, team/member contribution inspection and class CSV export.
 
 ### Retain as supporting data, not a headline feature

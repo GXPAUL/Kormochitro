@@ -197,26 +197,34 @@ export function castVote(s, task, user, decision, comment = "") {
   s.reviews.push({ id: uid("review"), taskId: task.id, round: task.reviewRound, reviewerId: user.id, decision, comment: comment.trim(), createdAt: nowISO() });
   const voters = project.memberIds.filter(id => id !== task.assigneeId);
   const votes = s.reviews.filter(r => r.taskId === task.id && r.round === task.reviewRound);
-  if (votes.length >= voters.length) {
-    const accepts = votes.filter(v => v.decision === "ACCEPT").length;
-    if (accepts > voters.length / 2) {
-      task.status = "COMPLETED";
-      task.completedAt = nowISO();
-      s.audit.push({ id: uid("audit"), projectId: project.id, taskId: task.id, actorId: user.id, action: "PEER_ACCEPTED", note: `Task accepted by peer review in round ${task.reviewRound}.`, createdAt: nowISO() });
-    } else {
-      task.status = "IN_PROGRESS";
-      task.completedAt = null;
-      task.submittedAt = null;
-      s.audit.push({ id: uid("audit"), projectId: project.id, taskId: task.id, actorId: user.id, action: "PEER_RETURNED", note: `Task returned for rework after round ${task.reviewRound}.`, createdAt: nowISO() });
-    }
+  const accepts = votes.filter(v => v.decision === "ACCEPT").length;
+  const requiredAccepts = Math.floor(voters.length / 2) + 1;
+  const remainingVotes = voters.length - votes.length;
+  if (accepts >= requiredAccepts) {
+    task.status = "COMPLETED";
+    task.completedAt = nowISO();
+    s.audit.push({ id: uid("audit"), projectId: project.id, taskId: task.id, actorId: user.id, action: "PEER_ACCEPTED", note: `Task accepted by peer review in round ${task.reviewRound} after a majority decision.`, createdAt: nowISO() });
+    return "COMPLETED";
   }
+  if (accepts + remainingVotes < requiredAccepts) {
+    task.status = "IN_PROGRESS";
+    task.completedAt = null;
+    task.submittedAt = null;
+    s.audit.push({ id: uid("audit"), projectId: project.id, taskId: task.id, actorId: user.id, action: "PEER_RETURNED", note: `Task returned for rework after review round ${task.reviewRound}; an acceptance majority was no longer possible.`, createdAt: nowISO() });
+    return "REWORK";
+  }
+  return "WAITING";
 }
 
 export function teacherDecision(s, task, teacher, decision, note) {
   if (teacher?.role !== "TEACHER") throw new Error("Only a teacher can override a result.");
   const project = s.projects.find(p => p.id === task.projectId);
   if (!isTeacherOfProject(s, teacher, project)) throw new Error("You do not teach this assignment.");
-  if (!note.trim()) throw new Error("A note is required for an override.");
+  if (!note?.trim()) throw new Error("A note is required for an override.");
+  if (!["IN_REVIEW", "IN_PROGRESS"].includes(task.status) || task.reviewRound < 1 || !task.evidence?.trim()) {
+    throw new Error("Teacher decisions are available only after a student has submitted evidence for review.");
+  }
+  if (!["ACCEPT", "RETURN"].includes(decision)) throw new Error("Choose Accept or Return.");
   if (decision === "ACCEPT") { task.status = "COMPLETED"; task.completedAt = nowISO(); }
   else { task.status = "IN_PROGRESS"; task.completedAt = null; task.submittedAt = null; }
   s.audit.push({ id: uid("audit"), projectId: project.id, taskId: task.id, actorId: teacher.id, action: decision === "ACCEPT" ? "TEACHER_ACCEPT" : "TEACHER_RETURN", note: note.trim(), createdAt: nowISO() });

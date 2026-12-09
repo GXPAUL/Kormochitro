@@ -70,6 +70,43 @@ test('progress, evidence, peer acceptance and portfolio are connected', () => {
   assert.ok(task.completedAt);
 });
 
+test('peer review resolves as soon as a strict acceptance majority is reached', () => {
+  const { s, students, project } = freshTeam();
+  const extraReviewer = { id: 'student-extra-reviewer', name: 'Extra Reviewer', email: 'extra@example.test', role: 'STUDENT' };
+  s.users.push(extraReviewer);
+  project.memberIds.push(extraReviewer.id);
+  project.skills[extraReviewer.id] = [];
+  generatePlan(s, project, students[0]);
+  const task = s.tasks.find(t => t.projectId === project.id && t.assigneeId === students[0].id);
+  logProgress(s, task, students[0], 1, 'Prepared the first version.');
+  submitTask(s, task, students[0], 'Initial evidence.');
+  const reviewers = [students[1], students[2], extraReviewer];
+  assert.equal(castVote(s, task, reviewers[0], 'ACCEPT', 'Verified.'), 'WAITING');
+  assert.equal(task.status, 'IN_REVIEW');
+  assert.equal(castVote(s, task, reviewers[1], 'ACCEPT', 'Looks correct.'), 'COMPLETED');
+  assert.equal(task.status, 'COMPLETED');
+  assert.equal(s.reviews.filter(v => v.taskId === task.id).length, 2);
+  assert.equal(s.audit.at(-1).action, 'PEER_ACCEPTED');
+});
+
+test('peer review returns work as soon as an acceptance majority is impossible', () => {
+  const { s, students, project } = freshTeam();
+  const extraReviewer = { id: 'student-extra-reviewer', name: 'Extra Reviewer', email: 'extra@example.test', role: 'STUDENT' };
+  s.users.push(extraReviewer);
+  project.memberIds.push(extraReviewer.id);
+  project.skills[extraReviewer.id] = [];
+  generatePlan(s, project, students[0]);
+  const task = s.tasks.find(t => t.projectId === project.id && t.assigneeId === students[0].id);
+  logProgress(s, task, students[0], 1, 'Prepared the first version.');
+  submitTask(s, task, students[0], 'Initial evidence.');
+  const reviewers = [students[1], students[2], extraReviewer];
+  assert.equal(castVote(s, task, reviewers[0], 'NEEDS_CHANGES', 'Please add the missing test.'), 'WAITING');
+  assert.equal(castVote(s, task, reviewers[1], 'REJECT', 'This does not meet the brief.'), 'REWORK');
+  assert.equal(task.status, 'IN_PROGRESS');
+  assert.equal(s.reviews.filter(v => v.taskId === task.id).length, 2);
+  assert.equal(s.audit.at(-1).action, 'PEER_RETURNED');
+});
+
 test('a non-majority vote returns the task for rework; a later round can complete it', () => {
   const { s, students, project } = freshTeam();
   generatePlan(s, project, students[0]);
@@ -77,8 +114,7 @@ test('a non-majority vote returns the task for rework; a later round can complet
   logProgress(s, task, students[1], 1, 'Initial pass.');
   submitTask(s, task, students[1], 'Initial evidence');
   const reviewers = students.filter(u => u.id !== students[1].id);
-  castVote(s, task, reviewers[0], 'NEEDS_CHANGES', 'Add validation.');
-  castVote(s, task, reviewers[1], 'REJECT', 'The output does not match the brief.');
+  assert.equal(castVote(s, task, reviewers[0], 'NEEDS_CHANGES', 'Add validation.'), 'REWORK');
   assert.equal(task.status, 'IN_PROGRESS');
   logProgress(s, task, students[1], 2, 'Added validation and corrected the output.');
   submitTask(s, task, students[1], 'Updated evidence');
@@ -102,8 +138,12 @@ test('teacher override requires a note and records the actor in the audit log', 
   const { s, teacher, students, project } = freshTeam();
   generatePlan(s, project, students[0]);
   const task = s.tasks[0];
+  const author = students.find(student => student.id === task.assigneeId);
+  assert.throws(() => teacherDecision(s, task, teacher, 'ACCEPT', 'Reviewed evidence.'), /only after a student has submitted evidence/i);
   assert.throws(() => teacherDecision(s, task, teacher, 'ACCEPT', ''), /note is required/i);
-  teacherDecision(s, task, teacher, 'ACCEPT', 'Reviewed evidence during presentation.');
+  logProgress(s, task, author, 1, 'Prepared supporting material.');
+  submitTask(s, task, author, 'Initial evidence for teacher review.');
+  teacherDecision(s, task, teacher, 'ACCEPT', 'Reviewed submitted evidence during presentation.');
   assert.equal(task.status, 'COMPLETED');
   assert.equal(s.audit.at(-1).action, 'TEACHER_ACCEPT');
 });

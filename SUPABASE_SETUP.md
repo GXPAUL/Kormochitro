@@ -90,10 +90,10 @@ Use three separate browser profiles (or two separate browsers plus a private win
 7. As the assigned student, log hours and a meaningful progress note, then submit evidence.
 8. As the other student, vote **Needs changes** and enter concrete feedback.
 9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Add another progress note if appropriate, then resubmit revised evidence.
-10. As the reviewer, accept the revised submission. Confirm the task becomes Completed and the accepted result survives reload.
+10. As the reviewer, accept the revised submission. Confirm the task becomes Completed without waiting for any additional silent reviewers once a strict acceptance majority is reached; the accepted result survives reload.
 11. Sign in as Teacher. Open **Monitor → Teams**, inspect the task evidence, expand its progress log, inspect timestamped peer votes and the audit trail. Verify the teacher can see the progress note, hours, author and time.
 12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and hours. Open **Reports** and export the class CSV.
-13. Attempt a self-review and a student-side teacher override; both must be rejected. Confirm each account sees only its authorized assignments and teams.
+13. Attempt a self-review and a student-side teacher override; both must be rejected. As Teacher, confirm a Pending task cannot be accepted before student evidence exists, but a submitted or returned task can be decided with a reason. Confirm each account sees only its authorized assignments and teams.
 
 The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries. This connected multi-account flow is the release gate; the automated tests do not substitute for it.
 
