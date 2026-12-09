@@ -29,12 +29,14 @@ test("teacher role is not accepted from public registration metadata", () => {
 test("team and task mutations are routed through checked database functions", () => {
   for (const rpc of [
     "create_team_and_join", "join_team_by_id", "create_task_plan", "rebalance_pending_plan",
-    "release_pending_task", "add_team_task", "log_task_progress", "submit_task_for_review",
+    "release_pending_task", "add_team_task", "log_task_progress",
     "cast_task_review_vote", "teacher_override_task"
   ]) {
     assert.match(migration, new RegExp(`function public\\.${rpc}\\(`, "i"));
     assert.match(cloud, new RegExp(`rpc\\(\\"${rpc}\\"`));
   }
+  assert.match(submissionMigration, /function public\\.submit_task_with_evidence\\(/i);
+  assert.match(cloud, /rpc\\("submit_task_with_evidence"/);
   assert.match(migration, /team_members_one_team_per_assignment unique \(assignment_id, user_id\)/i);
   assert.match(migration, /Only students can browse joinable teams/i);
   assert.match(migration, /p_decision is null or p_decision not in \('ACCEPT','RETURN'\)/i);
@@ -103,7 +105,7 @@ test("students can see previous peer-review feedback and evidence when a task is
   assert.match(app, /Peer review feedback/);
   assert.match(app, /Changes requested/);
   assert.match(app, /const priorEvidence = \(s\.submissions \|\| \[\]\)\.some/);
-  assert.match(app, /Previous submission/);
+  assert.match(app, /Submission history/);
   assert.match(app, /fmtDateTime\(v\.createdAt\)/);
 });
 
