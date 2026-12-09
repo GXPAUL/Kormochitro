@@ -1,7 +1,8 @@
 import { TASK_TYPES, TEMPLATE_LABELS } from "./data.js";
+import { parseRosterCsv } from "./roster.js";
 import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
 import { supabase } from "./supabase-client.js";
-import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, saveCloudSkills, createCloudTaskPlan, rebalanceCloudPlan, releaseCloudTask, addCloudTask, logCloudProgress, submitCloudTask, castCloudVote, teacherCloudDecision } from "./cloud.js";
+import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, saveCloudSkills, createCloudTaskPlan, rebalanceCloudPlan, releaseCloudTask, addCloudTask, logCloudProgress, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster } from "./cloud.js";
 import {
   todayISO, nowISO, addDays, fmtDate, fmtDateTime, hoursForUser, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
@@ -12,7 +13,7 @@ import {
 } from "./engine.js";
 
 const app = document.querySelector("#app");
-const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", statusFilter: "ALL", toastTimer: null };
+const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", toastTimer: null };
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
@@ -53,7 +54,7 @@ function render() {
   const user = currentUser();
   if (!user) { app.innerHTML = renderAuth(s); return; }
   const pages = user.role === "TEACHER"
-    ? ["Assignments", "Attention", "Teams", "Presentation", "Reports"]
+    ? ["Assignments", "Attention", "Teams", "Students", "Presentation", "Reports"]
     : ["My Work", "Team", "Tasks", "Progress", "Reviews", "Portfolio"];
   if (!pages.includes(ui.page)) ui.page = pages[0];
   app.innerHTML = `
@@ -62,7 +63,7 @@ function render() {
         <div class="brand-lockup"><div class="brand-mark">K</div><div><div class="brand-name">kormochitro</div><div class="brand-tag">TEAMWORK, MADE VISIBLE</div></div></div>
         <div class="workspace-label">WORKSPACE</div>
         <nav class="side-nav">${pages.map((p, i) => `<button class="nav-item ${ui.page === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${p === "My Work" && user.role === "STUDENT" && reviewQueue(s, user).length ? `<span class="nav-count">${reviewQueue(s, user).length}</span>` : ""}</button>`).join("")}</nav>
-        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "MVP 0.2" : "DEMO 0.1"}</div></div>
+        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "MVP 0.3" : "DEMO 0.1"}</div></div>
       </aside>
       <main class="main-area">
         <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>${esc(ui.page)}</b></div><div class="topbar-right"><span class="demo-chip">${isCloudMode() ? "CONNECTED" : "DEMO DATA"}</span><div class="top-user"><div class="avatar">${initials(user.name)}</div><div class="top-user-info"><b>${esc(user.name)}</b><small>${user.role === "TEACHER" ? "Teacher" : "Student"} · ${esc(user.loginId)}</small></div></div><button class="icon-button" title="Switch account" data-action="logout">⇄</button></div></header>
@@ -76,7 +77,7 @@ function render() {
 }
 
 function navIcon(page) {
-  return ({ "My Work": "▦", Team: "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Attention: "◎", Teams: "♙", Presentation: "▥", Reports: "⇩" })[page] || "·";
+  return ({ "My Work": "▦", Team: "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Attention: "◎", Teams: "♙", Students: "♧", Presentation: "▥", Reports: "⇩" })[page] || "·";
 }
 
 function renderAuth(s) {
@@ -110,7 +111,7 @@ function pageHeading(eyebrow, title, subtitle, actions = "") {
 }
 function renderPage(s, user) {
   if (user.role === "TEACHER") {
-    return ({ Assignments: renderAssignments, Attention: renderAttention, Teams: renderTeacherTeams, Presentation: renderPresentation, Reports: renderReports })[ui.page](s, user);
+    return ({ Assignments: renderAssignments, Attention: renderAttention, Teams: renderTeacherTeams, Students: renderTeacherStudents, Presentation: renderPresentation, Reports: renderReports })[ui.page](s, user);
   }
   return ({ "My Work": renderMyWork, Team: renderStudentTeam, Tasks: renderStudentTasks, Progress: renderProgress, Reviews: renderReviews, Portfolio: renderPortfolio })[ui.page](s, user);
 }
@@ -124,7 +125,7 @@ function renderAssignments(s, user) {
     const done = tasks.filter(t => t.status === "COMPLETED").length;
     return `<article class="assignment-card"><div class="assignment-card-main"><div class="assignment-icon">${a.templateKey === "SOFTWARE" ? "⌘" : a.templateKey === "POSTER" ? "▧" : a.templateKey === "LAB_REPORT" ? "⌬" : "◇"}</div><div><div class="card-overline">${esc(a.courseName || "CLASS ASSIGNMENT")} · ${esc(TEMPLATE_LABELS[a.templateKey])}</div><h3>${esc(a.title)}</h3><p>${esc(a.description || "No additional instructions provided.")}</p><div class="meta-line"><span>◷ ${fmtDate(a.startDate)} – ${fmtDate(a.deadline)}</span><span>♧ ${teams.length} teams</span><span>✓ ${done}/${tasks.length} tasks completed</span></div></div></div><div class="join-code-wrap"><span class="tiny muted">CLASS JOIN CODE</span><div class="join-code">${esc(a.joinCode)} <button title="Copy code" data-action="copy" data-value="${esc(a.joinCode)}">▢</button></div><button class="text-btn small" data-action="select-assignment" data-id="${a.id}">View teams →</button></div></article>`;
   }).join("")}</div>` : empty("No assignments yet", "Create your first class assignment above. Students will use its join code to form teams.");
-  return `${pageHeading("TEACHER WORKSPACE", "Assignments", "Set the brief, share one code, and let teams take it from there.", `<span class="soft-stat">${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}</span>`)}${form}<div class="section-heading"><div><h2>Your assignments</h2><p>Join codes and class progress at a glance.</p></div></div>${cards}<section class="panel import-panel"><div><div class="eyebrow">OPTIONAL SETUP</div><h3>Already have a class spreadsheet?</h3><p>Import a CSV with <code>StudentID,Name,Email,Team,Topic</code> columns.</p></div><form data-form="import-roster" class="import-controls"><select name="assignmentId" required>${assignments.map(a => `<option value="${a.id}">${esc(a.title)}</option>`).join("")}</select><label class="file-button">Choose CSV<input type="file" name="roster" accept=".csv,text/csv" required></label><button type="submit" class="outline-btn">Import roster</button></form></section>`;
+  return `${pageHeading("TEACHER WORKSPACE", "Assignments", "Set the brief, share one code, and let teams take it from there.", `<span class="soft-stat">${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}</span>`)}${form}<div class="section-heading"><div><h2>Your assignments</h2><p>Join codes and class progress at a glance.</p></div></div>${cards}<section class="panel import-panel"><div><div class="eyebrow">OPTIONAL SETUP</div><h3>Already have a class spreadsheet?</h3><p>Import <code>StudentID,Name,Email,Team,Topic</code>. Students must register first; Student ID and email must match their accounts.</p><button type="button" class="text-btn small" data-action="download-roster-template">Download CSV template</button></div><form data-form="import-roster" class="import-controls"><select name="assignmentId" required>${assignments.map(a => `<option value="${a.id}">${esc(a.title)}</option>`).join("")}</select><label class="file-button">Choose CSV<input type="file" name="roster" accept=".csv,text/csv" required></label><button type="submit" class="outline-btn">Import roster</button></form></section>`;
 }
 
 function renderAttention(s, user) {
@@ -152,7 +153,39 @@ function renderTeacherTeamDetail(s, project, teacher) {
     return `<tr><td><b>${esc(t.title)}</b><small>${esc(t.taskType)} · ${t.effortPoints} effort</small></td><td>${esc(fullName(s, t.assigneeId))}</td><td>${fmtDate(t.deadline)}</td><td>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</td><td>${evidence}</td><td>${votes.length ? votes.map(v => `<div class="vote-line">${esc(shortName(s, v.reviewerId))}: <b>${esc(v.decision.replaceAll("_", " "))}</b><small>${esc(v.comment || "—")}</small></div>`).join("") : `<span class="muted tiny">No votes</span>`}</td><td>${t.status === "COMPLETED" ? "—" : `<div class="override-cell"><form data-form="override-task"><input type="hidden" name="taskId" value="${t.id}"><input name="note" placeholder="Reason required" required><div><button name="decision" value="ACCEPT" class="mini-btn accept" type="submit">Accept</button><button name="decision" value="RETURN" class="mini-btn return" type="submit">Return</button></div></form></div>`}</td></tr>`;
   }).join("") : `<tr><td colspan="7">No plan has been generated for this team yet.</td></tr>`;
   const audit = s.audit.filter(a => a.projectId === project.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return `<section class="panel team-detail-panel"><div class="panel-title-row"><div><div class="eyebrow">TEAM INSPECTION</div><h2>${esc(project.name)}</h2><p>${esc(project.topic)} · Created by ${esc(fullName(s, project.createdBy))}</p></div>${badge(`${teamCompletion(s, project)}% complete`, "success")}</div><div class="member-chips">${members.map(m => `<span class="member-chip"><span class="avatar tiny-avatar">${initials(m.name)}</span><span><b>${esc(m.name)}</b><small>${m.id === project.createdBy ? "Team lead" : "Member"}</small></span></span>`).join("")}</div><div class="table-wrap"><table class="data-table wide-table"><thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Evidence</th><th>Peer votes</th><th>Teacher override</th></tr></thead><tbody>${taskRows}</tbody></table></div><div class="audit-section"><div class="section-heading"><div><h3>Audit trail</h3><p>Overrides, plan changes and submissions recorded with the acting user.</p></div></div>${audit.length ? audit.map(a => `<div class="audit-row"><span class="audit-mark">↳</span><div><b>${esc(a.action.replaceAll("_", " "))}</b><small>${esc(fullName(s, a.actorId))} · ${fmtDateTime(a.createdAt)}</small><p>${esc(a.note || "—")}</p></div></div>`).join("") : `<span class="muted">No recorded activity yet.</span>`}</div></section>`;
+  return `<section class="panel team-detail-panel"><div class="panel-title-row"><div><div class="eyebrow">TEAM INSPECTION</div><h2>${esc(project.name)}</h2><p>${esc(project.topic)} · Created by ${esc(fullName(s, project.createdBy))}</p></div>${badge(`${teamCompletion(s, project)}% complete`, "success")}</div><div class="member-chips">${members.map(m => `<span class="member-chip"><span class="avatar tiny-avatar">${initials(m.name)}</span><span><b>${esc(m.name)}</b><small>${m.id === project.createdBy ? "Team lead" : "Member"}</small></span><button class="text-btn small" type="button" data-action="view-student-record" data-id="${m.id}">View record</button></span>`).join("")}</div><div class="table-wrap"><table class="data-table wide-table"><thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Evidence</th><th>Peer votes</th><th>Teacher override</th></tr></thead><tbody>${taskRows}</tbody></table></div><div class="audit-section"><div class="section-heading"><div><h3>Audit trail</h3><p>Overrides, plan changes and submissions recorded with the acting user.</p></div></div>${audit.length ? audit.map(a => `<div class="audit-row"><span class="audit-mark">↳</span><div><b>${esc(a.action.replaceAll("_", " "))}</b><small>${esc(fullName(s, a.actorId))} · ${fmtDateTime(a.createdAt)}</small><p>${esc(a.note || "—")}</p></div></div>`).join("") : `<span class="muted">No recorded activity yet.</span>`}</div></section>`;
+}
+
+
+function renderTeacherStudents(s, user) {
+  const assignments = teacherAssignments(s, user);
+  const current = selectedAssignment(s, user);
+  const projects = current ? s.projects.filter(project => project.assignmentId === current.id) : [];
+  const studentIds = [...new Set(projects.flatMap(project => project.memberIds))];
+  const students = studentIds.map(id => userById(s, id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  const selected = students.find(student => student.id === ui.selectedStudentId) || students[0] || null;
+  ui.selectedStudentId = selected?.id || "";
+  const assignmentSelect = `<select class="compact-select" data-change="assignment-select">${assignments.map(a => `<option value="${a.id}" ${a.id === current?.id ? "selected" : ""}>${esc(a.title)}</option>`).join("")}</select>`;
+
+  if (!current) return `${pageHeading("TEACHER WORKSPACE", "Student records", "Review each student's contribution across the classes you teach.", assignmentSelect)}${empty("No assignments yet", "Create an assignment and invite students before student records appear here.")}`;
+  if (!selected) return `${pageHeading("TEACHER WORKSPACE", "Student records", "Review each student's contribution across the classes you teach.", assignmentSelect)}${empty("No students in this assignment yet", "Students appear after they join a team or you import a registered class roster.")}`;
+
+  const data = portfolioForUser(s, selected.id);
+  const totalEffort = data.tasks.reduce((sum, task) => sum + task.effortPoints, 0);
+  const doneEffort = data.completed.reduce((sum, task) => sum + task.effortPoints, 0);
+  const completion = totalEffort ? Math.round(doneEffort / totalEffort * 100) : 0;
+  const firstTime = data.completed.length ? Math.round(data.completed.filter(task => task.reviewRound === 1).length / data.completed.length * 100) : 0;
+  const studentSelect = `<select class="compact-select" data-change="student-select">${students.map(student => `<option value="${student.id}" ${student.id === selected.id ? "selected" : ""}>${esc(student.name)} · ${esc(student.loginId)}</option>`).join("")}</select>`;
+  const skillRows = data.skillRows.map(row => `<div class="skill-record"><div class="skill-record-name"><b>${row.type.replaceAll("_", " ")}</b>${row.contradicted ? badge("Claim contradicted", "warning") : row.verified ? badge("Work verified", "success") : badge("Not verified yet", "neutral")}</div><div class="skill-signal"><span class="signal-pill ${row.declared ? "declared-on" : ""}"><i></i> Declared</span><span class="signal-pill ${row.verified ? "verified-on" : ""}"><i></i> ${row.verified} accepted task${row.verified === 1 ? "" : "s"}</span></div><small>${row.submitted} submitted · ${row.firstTime} accepted first time${row.contradicted ? " · Declared bonus removed" : ""}</small></div>`).join("");
+  const taskRows = data.tasks.slice().sort((a, b) => b.deadline.localeCompare(a.deadline)).map(task => `<tr><td><b>${esc(task.title)}</b><small>${esc(task.taskType)} · ${task.effortPoints} effort</small></td><td>${esc(projectForTask(s, task)?.name || "Team")}</td><td>${fmtDate(task.deadline)}</td><td>${badge(statusLabel(task.status), statusClass(task.status).replace("status-", ""))}</td></tr>`).join("");
+
+  return `${pageHeading("TEACHER WORKSPACE", "Student records", "A student's accepted work, declared skills and contribution history.", assignmentSelect)}
+    <section class="panel student-record-filters"><div><label>Student in this assignment</label>${studentSelect}</div><div class="record-scope-note"><span class="eyebrow">RECORD SCOPE</span><p>Work and skill history visible within your own assignments. This is not a university-wide transcript.</p></div></section>
+    <section class="portfolio-hero teacher-student-hero"><div><span class="eyebrow">STUDENT CONTRIBUTION RECORD</span><h2>${esc(selected.name)}</h2><p>${esc(selected.loginId)} · ${esc(selected.email || "No email")}</p></div><div class="portfolio-score"><b>${data.completed.length}</b><span>accepted tasks</span></div></section>
+    <div class="portfolio-stats"><div><span>ASSIGNMENTS</span><b>${data.assignmentCount}</b></div><div><span>HOURS CONTRIBUTED</span><b>${data.hours.toFixed(1)}</b></div><div><span>EFFORT COMPLETED</span><b>${completion}%</b></div><div><span>FIRST-TIME ACCEPTED</span><b>${firstTime}%</b></div></div>
+    <section class="panel"><div class="section-heading"><div><h2>Declared vs verified skills</h2><p>Declared skills are claims; accepted work builds the verified record.</p></div></div><div class="skill-record-list">${skillRows}</div></section>
+    <section class="panel"><div class="section-heading"><div><h2>Assigned work</h2><p>Tasks assigned to this student across the classes you teach.</p></div></div>${taskRows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Team</th><th>Deadline</th><th>Status</th></tr></thead><tbody>${taskRows}</tbody></table></div>` : empty("No assigned work yet", "Tasks will appear when a team generates its plan.")}</section>
+    <section class="panel"><div class="section-heading"><div><h2>Accepted work</h2><p>Submissions accepted by peers or overridden by a teacher.</p></div></div>${data.completed.length ? `<div class="completed-list">${data.completed.map(task => `<div class="completed-row"><span class="complete-check">✓</span><div><b>${esc(task.title)}</b><small>${esc(projectForTask(s, task)?.name || "Team")} · ${esc(task.taskType)} · ${task.effortPoints} effort points</small></div><span>${badge(task.reviewRound === 1 ? "First-time accepted" : `Round ${task.reviewRound}`, task.reviewRound === 1 ? "success" : "neutral")}</span></div>`).join("")}</div>` : empty("No accepted tasks yet", "Accepted tasks will appear here automatically.")}</section>`;
 }
 
 function renderPresentation(s, user) {
@@ -224,7 +257,7 @@ function renderStudentTeamDetail(s, project, user) {
   const skills = TASK_TYPES.map(type => `<label class="skill-check"><input type="checkbox" name="skills" value="${type}" ${(project.skills?.[user.id] || []).includes(type) ? "checked" : ""}><span>${type.replaceAll("_", " ")}</span></label>`).join("");
   const actions = !tasks.length && lead ? `<button class="primary-btn" data-action="generate-plan" data-id="${project.id}">Generate plan <span>→</span></button>` : tasks.length && lead ? `<button class="outline-btn" data-action="rebalance" data-id="${project.id}">Re-balance plan</button>` : "";
   const taskTable = tasks.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Owner</th><th>Effort</th><th>Due</th><th>Status</th><th>Why this owner?</th><th></th></tr></thead><tbody>${tasks.map(t => `<tr><td><b>${esc(t.title)}</b><small>${esc(t.taskType)}</small></td><td>${esc(fullName(s, t.assigneeId))}</td><td>${t.effortPoints} pts</td><td>${fmtDate(t.deadline)}</td><td>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</td><td class="reason-cell">${esc(t.assignReason || "—")}</td><td>${t.assigneeId === user.id && t.status === "PENDING" ? `<button class="mini-btn return" data-action="release-task" data-id="${t.id}">Release</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="plan-empty"><div class="plan-empty-icon">✳</div><b>Your plan is ready to be generated</b><p>Once the team has at least two members, the lead can create a dated, automatically assigned task plan.</p>${lead ? `<button class="primary-btn" data-action="generate-plan" data-id="${project.id}">Generate plan <span>→</span></button>` : `<span class="muted tiny">Waiting for ${esc(fullName(s, project.createdBy))}, the team lead.</span>`}</div>`;
-  return `<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">${esc(assignment?.courseName || "ASSIGNMENT")} · ${esc(TEMPLATE_LABELS[assignment?.templateKey] || "TEAM")}</div><h2>${esc(project.name)}</h2><p>${esc(project.topic)} · ${project.memberIds.length}/${assignment?.maxTeamSize || "—"} members · Deadline ${fmtDate(assignment?.deadline)}</p></div><div class="team-header-actions">${badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral")}${actions}</div></div><div class="team-detail-columns"><div class="team-members-area"><h3>Team members</h3><div class="team-member-list">${members.map(m => `<div class="team-member"><span class="avatar">${initials(m.name)}</span><div><b>${esc(m.name)}</b><small>${m.id === project.createdBy ? "Team lead" : "Member"}</small></div><span class="member-skill-count">${(project.skills?.[m.id] || []).length} skills</span></div>`).join("")}</div><form data-form="save-skills" class="skills-form"><input type="hidden" name="projectId" value="${project.id}"><div class="section-heading compact-heading"><div><h3>Your declared skills</h3><p>These are hints; accepted work builds the verified record.</p></div></div><div class="skill-options">${skills}</div><button class="outline-btn small" type="submit">Save my skills</button></form></div><div class="effort-area"><h3>Effort share</h3>${tasks.length ? shares.map(sh => `<div class="effort-row"><div><span>${esc(shortName(s, sh.userId))}</span><b>${sh.percent}%</b></div><div class="bar-track"><span style="width:${sh.percent}%"></span></div><small>${sh.effort} effort points</small></div>`).join("") : `<p class="muted tiny">Effort distribution appears after the plan is generated.</p>`}</div></div><div class="section-heading table-heading"><div><h3>Team task plan</h3><p>Every task has an owner, due date and assignment reason.</p></div>${tasks.length ? badge(`${tasks.filter(t => t.status === "COMPLETED").length}/${tasks.length} done`, "success") : ""}</div>${taskTable}${tasks.length && lead ? `<form data-form="extra-task" class="extra-task-form"><b>Add an extra task</b><input type="hidden" name="projectId" value="${project.id}"><input name="title" placeholder="Task title" required><select name="taskType">${TASK_TYPES.map(t => `<option>${t}</option>`).join("")}</select><input type="number" name="effort" min="1" max="8" value="2"><input type="date" name="deadline" value="${assignment?.deadline || todayISO()}"><button class="outline-btn small" type="submit">＋ Add task</button></form>` : ""}</section>`;
+  return `<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">${esc(assignment?.courseName || "ASSIGNMENT")} · ${esc(TEMPLATE_LABELS[assignment?.templateKey] || "TEAM")}</div><h2>${esc(project.name)}</h2><p>${esc(project.topic)} · ${project.memberIds.length}/${assignment?.maxTeamSize || "—"} members · Deadline ${fmtDate(assignment?.deadline)}</p></div><div class="team-header-actions">${badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral")}${actions}</div></div><div class="team-detail-columns"><div class="team-members-area"><h3>Team members</h3><div class="team-member-list">${members.map(m => { const declared = (project.skills?.[m.id] || []).map(skill => skill.replaceAll("_", " ")); return `<div class="team-member"><span class="avatar">${initials(m.name)}</span><div class="team-member-identity"><b>${esc(m.name)}</b><small>${m.id === project.createdBy ? "Team lead" : "Member"}</small><div class="member-skill-tags">${declared.length ? declared.map(skill => `<span>${esc(skill)}</span>`).join("") : `<span class="no-skills">No skills declared</span>`}</div></div></div>`; }).join("")}</div><form data-form="save-skills" class="skills-form"><input type="hidden" name="projectId" value="${project.id}"><div class="section-heading compact-heading"><div><h3>Your declared skills</h3><p>These are hints; accepted work builds the verified record.</p></div></div><div class="skill-options">${skills}</div><button class="outline-btn small" type="submit">Save my skills</button></form></div><div class="effort-area"><h3>Effort share</h3>${tasks.length ? shares.map(sh => `<div class="effort-row"><div><span>${esc(shortName(s, sh.userId))}</span><b>${sh.percent}%</b></div><div class="bar-track"><span style="width:${sh.percent}%"></span></div><small>${sh.effort} effort points</small></div>`).join("") : `<p class="muted tiny">Effort distribution appears after the plan is generated.</p>`}</div></div><div class="section-heading table-heading"><div><h3>Team task plan</h3><p>Every task has an owner, due date and assignment reason.</p></div>${tasks.length ? badge(`${tasks.filter(t => t.status === "COMPLETED").length}/${tasks.length} done`, "success") : ""}</div>${taskTable}${tasks.length && lead ? `<form data-form="extra-task" class="extra-task-form"><b>Add an extra task</b><input type="hidden" name="projectId" value="${project.id}"><input name="title" placeholder="Task title" required><select name="taskType">${TASK_TYPES.map(t => `<option>${t}</option>`).join("")}</select><input type="number" name="effort" min="1" max="8" value="2"><input type="date" name="deadline" value="${assignment?.deadline || todayISO()}"><button class="outline-btn small" type="submit">＋ Add task</button></form>` : ""}</section>`;
 }
 
 function renderStudentTasks(s, user) {
@@ -359,7 +392,28 @@ document.addEventListener("click", async event => {
       }
     } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
-    else if (action === "export-report") { exportReport(s, user); }
+    else if (action === "view-student-record") {
+      if (user.role !== "TEACHER") throw new Error("Only teachers can open student records.");
+      const targetId = button.dataset.id;
+      const targetProject = s.projects.find(project => project.memberIds.includes(targetId) && teacherAssignments(s, user).some(a => a.id === project.assignmentId));
+      if (!targetProject) throw new Error("This student's record is not available in your assignments.");
+      ui.selectedAssignmentId = targetProject.assignmentId;
+      ui.selectedStudentId = targetId;
+      ui.page = "Students";
+      render();
+    } else if (action === "download-roster-template") {
+      const csv = "StudentID,Name,Email,Team,Topic\\r\\n";
+      const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "kormochitro-roster-template.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast("CSV template downloaded.");
+    } else if (action === "export-report") { exportReport(s, user); }
   } catch (error) { toast(error.message || "Something went wrong.", "error"); }
 });
 
@@ -369,6 +423,8 @@ document.addEventListener("change", event => {
     ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
   } else if (field.dataset.change === "team-select") {
     ui.selectedTeamId = field.value; render();
+  } else if (field.dataset.change === "student-select") {
+    ui.selectedStudentId = field.value; render();
   }
 });
 
@@ -500,33 +556,25 @@ document.addEventListener("submit", async event => {
         render(); toast("Teacher decision saved to the audit trail.");
       }
     } else if (type === "import-roster") {
-      if (isCloudMode()) throw new Error("CSV roster import is still demo-only in v0.2. Use student self-registration and assignment join codes for connected classes.");
       const file = data.get("roster");
       const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
       if (!file || !assignment) throw new Error("Choose an assignment and CSV file.");
-      const text = await file.text();
-      const rows = parseCSV(text);
-      const summary = updateState(state => importRoster(state, assignment, rows));
-      render(); toast(`Imported ${summary.students} students across ${summary.teams} teams.`);
+      const students = parseRosterCsv(await file.text());
+      if (isCloudMode()) {
+        const summary = await importCloudRoster(assignment.id, students);
+        await refreshConnectedWorkspace();
+        render();
+        toast(`Roster imported: ${summary.memberships_added} student(s) added, ${summary.teams_created} team(s) created, ${summary.already_assigned} already assigned.`);
+      } else {
+        const rows = [["StudentID", "Name", "Email", "Team", "Topic"], ...students.map(student => [student.studentId, student.name, student.email, student.team, student.topic])];
+        const summary = updateState(state => importRoster(state, assignment, rows));
+        render();
+        toast(`Imported ${summary.students} students across ${summary.teams} teams.`);
+      }
     }
   } catch (error) { toast(error.message || "Something went wrong.", "error"); }
 });
 
-function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 2) throw new Error("The CSV does not contain any student rows.");
-  return lines.map(line => {
-    const out = []; let value = ""; let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"' && line[i + 1] === '"' && quoted) { value += '"'; i++; }
-      else if (ch === '"') quoted = !quoted;
-      else if (ch === "," && !quoted) { out.push(value.trim()); value = ""; }
-      else value += ch;
-    }
-    out.push(value.trim()); return out;
-  });
-}
 function importRoster(s, assignment, rows) {
   const headers = rows.shift().map(x => x.replace(/^\uFEFF/, "").trim().toLowerCase());
   const col = name => headers.indexOf(name.toLowerCase());
