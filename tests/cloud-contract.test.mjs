@@ -132,4 +132,3 @@ test("teacher UI only offers overrides after a task has been submitted for revie
   assert.match(app, /Awaiting first submission/);
   assert.match(app, /teacherDecisionControl/);
 });
-});
