@@ -68,8 +68,8 @@ function render() {
   const internalPages = user.role === "TEACHER"
     ? []
     : ["Tasks", "Progress", "Reviews", "Portfolio"];
-  const activePage = user.role === "STUDENT" && internalPages.includes(ui.page) ? "My Work" : ui.page;
   if (![...pages, ...internalPages].includes(ui.page)) ui.page = pages[0];
+  const activePage = user.role === "STUDENT" && internalPages.includes(ui.page) ? "My Work" : ui.page;
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
