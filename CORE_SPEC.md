@@ -36,7 +36,7 @@ The teacher does not create every task, distribute individual work, chase routin
 5. Each student records hours and a short progress note against their assigned task.
 6. The student submits evidence for review.
 7. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback.
-8. When a review round returns work for rework, the author can see every reviewer's decision, feedback and timestamp before resubmitting.
+8. When a review round returns work for rework, the author can see every reviewer's decision, feedback, timestamp and the previous submitted evidence before resubmitting.
 9. Accepted work updates the contribution record.
 
 ## 3. What the teacher must be able to see
@@ -62,7 +62,7 @@ A release is not core-complete until this full flow passes with at least one tea
 3. The team lead generates a plan; tasks have owners, deadlines and assignment reasons.
 4. A student logs hours and a progress note, then submits evidence.
 5. Another team member can review but cannot review their own submission. Votes and feedback are stored; the task state changes correctly when the review round resolves.
-6. If the review returns the task, the author can see decisions, comments and timestamps before revising it.
+6. If the review returns the task, the author can see decisions, comments, timestamps and the previous submitted evidence before revising it.
 7. The teacher can see evidence, progress notes, timestamped votes and the audit trail, and can override a task only with a reason.
 8. The teacher can inspect member contribution indicators and export the class report.
 9. Both student and teacher can reload the workspace and see the saved state.
