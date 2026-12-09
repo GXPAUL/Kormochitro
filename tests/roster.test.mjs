@@ -45,6 +45,6 @@ test("rejects inconsistent topics within a team", () => {
 });
 
 test("rejects malformed rows and invalid student IDs", () => {
-  assert.throws(() => parseRosterCsv("StudentID,Name,Email,Team,Topic\n2026,Asha,asha@example.com,One,App"), /StudentID must contain/);
+  assert.throws(() => parseRosterCsv("StudentID,Name,Email,Team,Topic\n26,Asha,asha@example.com,One,App"), /StudentID must contain/);
   assert.throws(() => parseRosterCsv('StudentID,Name,Email,Team,Topic\n2026001,"Asha,asha@example.com,One,App'), /unfinished quoted field/);
 });
