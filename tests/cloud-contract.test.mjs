@@ -4,9 +4,9 @@ import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../supabase/migrations/202612080001_connected_mvp.sql", import.meta.url), "utf8");
 const rosterMigration = await readFile(new URL("../supabase/migrations/202612090001_roster_import.sql", import.meta.url), "utf8");
-const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/202612090002_review_integrity.sql", import.meta.url), "utf8");
-const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/202612090003_rls_helper_isolation.sql", import.meta.url), "utf8");
-const joinCodeMigration = await readFile(new URL("../supabase/migrations/202612090004_assignment_join_code_gate.sql", import.meta.url), "utf8");
+const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/20261209180055_core_review_integrity.sql", import.meta.url), "utf8");
+const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/20261209180703_rls_helper_isolation.sql", import.meta.url), "utf8");
+const joinCodeMigration = await readFile(new URL("../supabase/migrations/20261209181057_assignment_join_code_gate.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
