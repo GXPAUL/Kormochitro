@@ -33,8 +33,7 @@ The teacher does not create every task, distribute individual work, chase routin
 2. Join an assignment using its code, then join a team or create one.
 3. Declare a small set of skills as planning hints.
 4. The team lead generates the template-based task plan. Kormochitro assigns owners and deadlines.
-5. Each student records hours and a short progress note against their assigned task.
-6. The student submits evidence for review.
+5. When work is ready, the student opens the assigned task and submits a document, a web link, or both. A short submission note is optional. No hour log or progress entry is required.
 7. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback. Review resolves once a strict majority accepts, or once an acceptance majority is mathematically impossible; a silent reviewer cannot indefinitely block the task.
 8. When a review round returns work for rework, the author can see every reviewer's decision, feedback, timestamp and the previous submitted evidence before resubmitting.
 9. Teacher overrides require a prior student submission and a recorded reason. A teacher may decide while a submitted task is in review or has been returned for rework; a Pending task cannot be accepted without evidence.
@@ -45,10 +44,11 @@ The teacher does not create every task, distribute individual work, chase routin
 For an assignment/team, the teacher must be able to inspect:
 
 - Team, topic, members and task ownership.
-- Task state, due date, effort and progress history, including each note's hours, author and timestamp.
-- Submitted evidence and every peer decision/comment with reviewer and timestamp.
+- Task state, due date and effort.
+- The submitted files/links, submission notes and version history.
+- Every peer decision/comment with reviewer and timestamp.
 - The actor and time for important actions and teacher overrides.
-- Contribution indicators per member: assigned/completed tasks, effort share, hours and first-time acceptance.
+- Contribution indicators per member: assigned/completed tasks, effort share and first-time acceptance. Self-reported hours are not required or treated as verified contribution evidence.
 - Basic overdue or stalled attention flags.
 - A class CSV containing team/topic, student ID/name, completed work, effort share, hours, first-time and on-time completion, reviews given and flags.
 
@@ -61,7 +61,7 @@ A release is not core-complete until this full flow passes with at least one tea
 1. Teacher creates an assignment and shares its join code.
 2. Students join the assignment and form a team.
 3. The team lead generates a plan; tasks have owners, deadlines and assignment reasons.
-4. A student logs hours and a progress note, then submits evidence.
+4. A student submits a document or web link directly, without entering hours or completing a separate progress form.
 5. Another team member can review but cannot review their own submission. Votes and feedback are stored; the task state changes correctly when the review round resolves.
 6. If the review returns the task, the author can see decisions, comments, timestamps and the previous submitted evidence before revising it.
 7. The teacher can see evidence, progress notes, timestamped votes and the audit trail, and can override a task only with a reason.
@@ -92,7 +92,7 @@ Personal Portfolio may remain available as a subordinate record, but it is not a
 - Authentication, Student/Teacher roles and assignment-level access control.
 - Assignment creation, join codes, team creation/joining and capacity rules.
 - Template-based plan generation and automatic task allocation.
-- Task ownership, due dates, progress hours/notes and evidence submission.
+- Task ownership, due dates and direct evidence submission with version history.
 - Peer review with author exclusion, feedback and majority/impossibility resolution.
 - Teacher review/override with mandatory prior evidence, current Teacher role, reason and audit history.
 - Attention flags, team/member contribution inspection and class CSV export.
@@ -119,7 +119,7 @@ Do not remove working code or database structures merely to make the interface s
 | Assignment setup and join code | Implemented | Keep |
 | Team formation and declared skills | Implemented | Keep skills as hints, not proof |
 | Template planning and automatic allocation | Implemented in the workflow engine and connected RPCs | Keep |
-| Hours, progress notes and evidence | Implemented; teacher inspection exposes task-level notes and hours. Evidence is text/link/reference, not uploaded files | Keep; real file uploads are deferred |
+| Hours, progress notes and evidence | Legacy hour/progress records remain for compatibility. New submissions do not require hour logging and use private document/link evidence with version history | Keep evidence workflow; do not treat self-reported hours as contribution proof |
 | Peer review and teacher override | Implemented; authors see returned feedback and teachers see timestamped votes | Keep; verify the complete connected round-trip |
 | Attention, team inspection and audit trail | Implemented as separate teacher destinations | Consolidate under Monitor |
 | Student records and contribution presentation | Implemented as separate teacher destinations | Make subordinate Monitor views |
