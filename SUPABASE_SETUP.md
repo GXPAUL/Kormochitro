@@ -112,7 +112,7 @@ The submission workflow is available on the `simplified-submissions` branch and 
 
 `supabase/migrations/20261209192943_submission_storage.sql`
 
-After reviewing and testing that branch, apply this migration to the target Supabase project once. It creates a private `task-submissions` bucket and the versioned `public.task_submissions` table. It also replaces the submission RPC so an assigned student can submit without creating a progress update or logging hours.
+This migration has already been applied to the configured Supabase project and is recorded as version `20261209192943`. Do not apply it again there. It creates a private `task-submissions` bucket and the versioned `public.task_submissions` table, and replaces the submission RPC so an assigned student can submit without creating a progress update or logging hours.
 
 Supported file types: PDF, DOC, DOCX, PPT, PPTX, ODT and ODP. Maximum file size: 20 MiB. A submission must contain at least one file or an HTTP(S) link; both can be attached. The note is optional and limited to 2,000 characters.
 
@@ -120,7 +120,7 @@ Files remain in a private bucket. The database/storage policies restrict uploads
 
 The local demo supports web links only. Direct file uploads require the connected Supabase workspace.
 
-Do not apply this migration directly to the populated production project until the branch and its connected acceptance test have passed.
+The database schema is ready, but the connected end-to-end file-upload flow still needs a live student/teacher acceptance test after the frontend branch is merged and deployed. Do not rerun the migration on the current project.
 
 ## 11. Current feature boundaries
 
