@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../supabase/migrations/202612080001_connected_mvp.sql", import.meta.url), "utf8");
 const rosterMigration = await readFile(new URL("../supabase/migrations/202612090001_roster_import.sql", import.meta.url), "utf8");
 const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/202612090002_review_integrity.sql", import.meta.url), "utf8");
+const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/202612090003_rls_helper_isolation.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -131,4 +132,29 @@ test("teacher UI only offers overrides after a task has been submitted for revie
   assert.match(app, /const canTeacherDecide = t\.reviewRound > 0 && \["IN_REVIEW", "IN_PROGRESS"\]\.includes\(t\.status\)/);
   assert.match(app, /Awaiting first submission/);
   assert.match(app, /teacherDecisionControl/);
+});
+
+
+test("RLS helper functions are isolated from the public API", () => {
+  assert.match(rlsHardeningMigration, /create schema if not exists private/i);
+  for (const helper of ["can_view_profile", "is_team_member", "is_teacher_of_team"]) {
+    assert.match(rlsHardeningMigration, new RegExp(`function private\\.${helper}\\(`));
+    assert.match(rlsHardeningMigration, new RegExp(`function public\\.${helper}\\(uuid\\) from public, anon, authenticated`));
+  }
+  assert.match(rlsHardeningMigration, /function public\.is_assignment_teacher\(uuid\) from public, anon, authenticated/);
+  assert.match(rlsHardeningMigration, /profiles_select_visible[\s\S]*private\.can_view_profile\(id\)/);
+  assert.match(rlsHardeningMigration, /teams_select_related[\s\S]*private\.is_team_member\(id\)/);
+  assert.match(rlsHardeningMigration, /grant execute on function private\.is_team_member\(uuid\) to authenticated/);
+});
+
+test("RLS policies use statement-scoped auth identity and foreign keys have covering indexes", () => {
+  assert.match(rlsHardeningMigration, /teacher_id = \(select auth\.uid\(\)\)/);
+  assert.match(rlsHardeningMigration, /id = \(select auth\.uid\(\)\)/);
+  for (const index of [
+    "audit_log_actor_id_idx", "audit_log_task_id_idx",
+    "progress_updates_member_id_idx", "reviews_reviewer_id_idx",
+    "team_members_team_assignment_fk_idx", "teams_created_by_idx"
+  ]) {
+    assert.match(rlsHardeningMigration, new RegExp(`create index if not exists ${index}`));
+  }
 });
