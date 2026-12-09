@@ -35,8 +35,8 @@ test("team and task mutations are routed through checked database functions", ()
     assert.match(migration, new RegExp(`function public\\.${rpc}\\(`, "i"));
     assert.match(cloud, new RegExp(`rpc\\(\\"${rpc}\\"`));
   }
-  assert.match(submissionMigration, /function public\\.submit_task_with_evidence\\(/i);
-  assert.match(cloud, /rpc\\("submit_task_with_evidence"/);
+  assert.match(submissionMigration, /function public\.submit_task_with_evidence\(/i);
+  assert.match(cloud, /rpc\("submit_task_with_evidence"/);
   assert.match(migration, /team_members_one_team_per_assignment unique \(assignment_id, user_id\)/i);
   assert.match(migration, /Only students can browse joinable teams/i);
   assert.match(migration, /p_decision is null or p_decision not in \('ACCEPT','RETURN'\)/i);
