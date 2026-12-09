@@ -102,7 +102,7 @@ test("students can see previous peer-review feedback and evidence when a task is
   assert.match(app, /const reviewHistory = taskVotes\(s, chosen\)/);
   assert.match(app, /Peer review feedback/);
   assert.match(app, /Changes requested/);
-  assert.match(app, /const priorEvidence = chosen\.reviewRound > 0 && chosen\.evidence/);
+  assert.match(app, /const priorEvidence = \(s\.submissions \|\| \[\]\)\.some/);
   assert.match(app, /Previous submission/);
   assert.match(app, /fmtDateTime\(v\.createdAt\)/);
 });
