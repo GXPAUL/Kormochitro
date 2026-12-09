@@ -122,5 +122,10 @@ export function createDemoState() {
     { id: "au-1", projectId: "p-1", taskId: null, actorId: "u-a", action: "PLAN_GENERATED", note: "Plan created from SOFTWARE template.", createdAt: dt(-8) },
     { id: "au-2", projectId: "p-1", taskId: "t-3", actorId: "u-b", action: "SUBMITTED", note: "Submitted evidence for review, round 1.", createdAt: dt(-3) }
   ];
-  return { version: 1, users, assignments, projects, tasks, progress, reviews, audit, sessionUserId: null };
+  const submissions = tasks.filter(task => task.reviewRound > 0 && task.evidence).map(task => ({
+    id: `demo-sub-${task.id}`, taskId: task.id, round: task.reviewRound,
+    submittedBy: task.assigneeId, externalUrl: null, legacyReference: task.evidence,
+    fileName: null, storagePath: null, mimeType: null, note: "", createdAt: task.submittedAt || task.createdAt
+  }));
+  return { version: 1, users, assignments, projects, tasks, progress, submissions, reviews, audit, sessionUserId: null };
 }
