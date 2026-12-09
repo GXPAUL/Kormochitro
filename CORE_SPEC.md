@@ -36,15 +36,16 @@ The teacher does not create every task, distribute individual work, chase routin
 5. Each student records hours and a short progress note against their assigned task.
 6. The student submits evidence for review.
 7. Teammates other than the author review the submission and vote. A request for changes or rejection requires feedback.
-8. Accepted work updates the contribution record.
+8. When a review round returns work for rework, the author can see every reviewer's decision, feedback and timestamp before resubmitting.
+9. Accepted work updates the contribution record.
 
 ## 3. What the teacher must be able to see
 
 For an assignment/team, the teacher must be able to inspect:
 
 - Team, topic, members and task ownership.
-- Task state, due date, effort and progress history.
-- Submitted evidence and every peer decision/comment.
+- Task state, due date, effort and progress history, including each note's hours, author and timestamp.
+- Submitted evidence and every peer decision/comment with reviewer and timestamp.
 - The actor and time for important actions and teacher overrides.
 - Contribution indicators per member: assigned/completed tasks, effort share, hours and first-time acceptance.
 - Basic overdue or stalled attention flags.
@@ -61,10 +62,11 @@ A release is not core-complete until this full flow passes with at least one tea
 3. The team lead generates a plan; tasks have owners, deadlines and assignment reasons.
 4. A student logs hours and a progress note, then submits evidence.
 5. Another team member can review but cannot review their own submission. Votes and feedback are stored; the task state changes correctly when the review round resolves.
-6. The teacher can see the evidence, individual votes/comments and audit trail, and can override a task only with a reason.
-7. The teacher can inspect member contribution indicators and export the class report.
-8. Both student and teacher can reload the workspace and see the saved state.
-9. Role and assignment boundaries prevent students from performing teacher actions or viewing unrelated class data.
+6. If the review returns the task, the author can see decisions, comments and timestamps before revising it.
+7. The teacher can see evidence, progress notes, timestamped votes and the audit trail, and can override a task only with a reason.
+8. The teacher can inspect member contribution indicators and export the class report.
+9. Both student and teacher can reload the workspace and see the saved state.
+10. Role and assignment boundaries prevent students from performing teacher actions or viewing unrelated class data.
 
 Automated unit tests are necessary but do not replace this connected, multi-account acceptance test.
 
@@ -116,8 +118,8 @@ Do not remove working code or database structures merely to make the interface s
 | Assignment setup and join code | Implemented | Keep |
 | Team formation and declared skills | Implemented | Keep skills as hints, not proof |
 | Template planning and automatic allocation | Implemented in the workflow engine and connected RPCs | Keep |
-| Hours, progress notes and evidence | Implemented; evidence is text/link/reference, not uploaded files | Keep; real file uploads are deferred |
-| Peer review and teacher override | Implemented in the workflow and database functions | Keep; verify the complete connected round-trip |
+| Hours, progress notes and evidence | Implemented; teacher inspection exposes task-level notes and hours. Evidence is text/link/reference, not uploaded files | Keep; real file uploads are deferred |
+| Peer review and teacher override | Implemented; authors see returned feedback and teachers see timestamped votes | Keep; verify the complete connected round-trip |
 | Attention, team inspection and audit trail | Implemented as separate teacher destinations | Consolidate under Monitor |
 | Student records and contribution presentation | Implemented as separate teacher destinations | Make subordinate Monitor views |
 | Class CSV report | Implemented | Keep |
