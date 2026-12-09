@@ -310,3 +310,18 @@ export async function teacherCloudDecision(taskId, decision, note) {
     p_note: String(note).trim()
   }));
 }
+
+
+export async function importCloudRoster(assignmentId, students) {
+  const rows = students.map(student => ({
+    student_id: student.studentId,
+    name: student.name,
+    email: student.email,
+    team: student.team,
+    topic: student.topic
+  }));
+  return unwrap(await supabase.rpc("import_assignment_roster", {
+    p_assignment_id: assignmentId,
+    p_rows: rows
+  }));
+}
