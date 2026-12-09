@@ -13,6 +13,7 @@ function freshTeam(template = 'POSTER') {
   s.projects = [];
   s.tasks = [];
   s.progress = [];
+  s.submissions = [];
   s.reviews = [];
   s.audit = [];
   const teacher = s.users.find(u => u.role === 'TEACHER');
