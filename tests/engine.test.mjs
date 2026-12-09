@@ -114,8 +114,7 @@ test('a non-majority vote returns the task for rework; a later round can complet
   logProgress(s, task, students[1], 1, 'Initial pass.');
   submitTask(s, task, students[1], 'Initial evidence');
   const reviewers = students.filter(u => u.id !== students[1].id);
-  castVote(s, task, reviewers[0], 'NEEDS_CHANGES', 'Add validation.');
-  castVote(s, task, reviewers[1], 'REJECT', 'The output does not match the brief.');
+  assert.equal(castVote(s, task, reviewers[0], 'NEEDS_CHANGES', 'Add validation.'), 'REWORK');
   assert.equal(task.status, 'IN_PROGRESS');
   logProgress(s, task, students[1], 2, 'Added validation and corrected the output.');
   submitTask(s, task, students[1], 'Updated evidence');
@@ -139,10 +138,11 @@ test('teacher override requires a note and records the actor in the audit log', 
   const { s, teacher, students, project } = freshTeam();
   generatePlan(s, project, students[0]);
   const task = s.tasks[0];
+  const author = students.find(student => student.id === task.assigneeId);
   assert.throws(() => teacherDecision(s, task, teacher, 'ACCEPT', 'Reviewed evidence.'), /only after a student has submitted evidence/i);
   assert.throws(() => teacherDecision(s, task, teacher, 'ACCEPT', ''), /note is required/i);
-  logProgress(s, task, students[0], 1, 'Prepared supporting material.');
-  submitTask(s, task, students[0], 'Initial evidence for teacher review.');
+  logProgress(s, task, author, 1, 'Prepared supporting material.');
+  submitTask(s, task, author, 'Initial evidence for teacher review.');
   teacherDecision(s, task, teacher, 'ACCEPT', 'Reviewed submitted evidence during presentation.');
   assert.equal(task.status, 'COMPLETED');
   assert.equal(s.audit.at(-1).action, 'TEACHER_ACCEPT');
