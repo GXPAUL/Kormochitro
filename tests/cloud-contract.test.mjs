@@ -100,3 +100,20 @@ test("students can see previous peer-review feedback when a task is returned", (
   assert.match(app, /Changes requested/);
   assert.match(app, /fmtDateTime\(v\.createdAt\)/);
 });
+
+test("core database workflow enforces author, reviewer and teacher boundaries", () => {
+  const logProgress = migration.slice(migration.indexOf("create or replace function public.log_task_progress("), migration.indexOf("create or replace function public.submit_task_for_review("));
+  const submit = migration.slice(migration.indexOf("create or replace function public.submit_task_for_review("), migration.indexOf("create or replace function public.cast_task_review_vote("));
+  const vote = migration.slice(migration.indexOf("create or replace function public.cast_task_review_vote("), migration.indexOf("create or replace function public.teacher_override_task("));
+  const override = migration.slice(migration.indexOf("create or replace function public.teacher_override_task("), migration.indexOf("-- Explicit grants"));
+  assert.match(logProgress, /v_task\.assignee_id is distinct from auth\.uid\(\)/);
+  assert.match(logProgress, /v_task\.status not in \('PENDING','IN_PROGRESS'\)/);
+  assert.match(submit, /v_task\.assignee_id is distinct from auth\.uid\(\)/);
+  assert.match(submit, /public\.progress_updates where task_id=p_task_id/);
+  assert.match(vote, /v_task\.assignee_id=auth\.uid\(\)/);
+  assert.match(vote, /public\.team_members where team_id=v_task\.team_id and user_id=auth\.uid\(\)/);
+  assert.match(vote, /p_decision <> 'ACCEPT'.*length\(trim\(coalesce\(p_comment,''\)\)\)=0/s);
+  assert.match(override, /a\.teacher_id=auth\.uid\(\)/);
+  assert.match(override, /length\(trim\(coalesce\(p_note,''\)\)\)=0/);
+  assert.match(migration, /unique \(task_id, round, reviewer_id\)/i);
+});
