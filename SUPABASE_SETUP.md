@@ -122,11 +122,11 @@ The local demo supports web links only. Direct file uploads require the connecte
 
 Do not apply this migration directly to the populated production project until the branch and its connected acceptance test have passed.
 
-## 8. Current feature boundaries
+## 11. Current feature boundaries
 
 - CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
 - Student records are scoped to assignments and records visible to the signed-in teacher, not university-wide.
-- Evidence is currently stored as a text/link reference. File uploads are not enabled.
+- New task submissions use private file storage or web links with version history; the local demo remains link-only.
 - Shared changes refresh after actions and when a user returns focus to the tab; realtime push is not enabled.
 - Login-function in-memory throttling is only a first layer, not a complete public-service rate-limiting system.
 - GitHub Pages deployment does not apply Supabase database migrations or deploy Edge Functions automatically.
