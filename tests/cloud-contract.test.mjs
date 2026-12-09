@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../supabase/migrations/202612080001_connected_mvp.sql", import.meta.url), "utf8");
+const rosterMigration = await readFile(new URL("../supabase/migrations/202612090001_roster_import.sql", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
 const loginFunction = await readFile(new URL("../supabase/functions/login-by-id/index.ts", import.meta.url), "utf8");
@@ -59,4 +61,25 @@ test("student-ID login reads current named Supabase key dictionaries with legacy
   assert.match(loginFunction, /keys\.default/);
   assert.match(loginFunction, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(loginFunction, /SUPABASE_ANON_KEY/);
+});
+
+
+test("connected roster import is restricted to the assignment teacher", () => {
+  assert.match(rosterMigration, /function public\.import_assignment_roster\(p_assignment_id uuid, p_rows jsonb\)/i);
+  assert.match(rosterMigration, /role = 'TEACHER'/i);
+  assert.match(rosterMigration, /teacher_id = auth\.uid\(\)/i);
+  assert.match(rosterMigration, /lower\(login_id\) = lower\(trim\(v_row->>'student_id'\)\)/i);
+  assert.match(rosterMigration, /lower\(trim\(v_profile\.email\)\) <> lower\(trim\(v_row->>'email'\)\)/i);
+  assert.match(rosterMigration, /v_existing_members \+ v_new_members > v_assignment\.max_team_size/i);
+  assert.match(rosterMigration, /on conflict \(assignment_id, user_id\) do nothing/i);
+  assert.match(rosterMigration, /grant execute on function public\.import_assignment_roster\(uuid, jsonb\) to authenticated/i);
+  assert.doesNotMatch(rosterMigration, /insert into auth\.users/i);
+  assert.match(app, /Students: renderTeacherStudents/);
+  assert.match(app, /view-student-record/);
+  assert.doesNotMatch(app, /CSV roster import is still demo-only/);
+});
+
+test("connected roster client calls the validated import RPC", async () => {
+  assert.match(cloud, /export async function importCloudRoster/);
+  assert.match(cloud, /rpc\("import_assignment_roster"/);
 });
