@@ -6,6 +6,7 @@ const migration = await readFile(new URL("../supabase/migrations/202612080001_co
 const rosterMigration = await readFile(new URL("../supabase/migrations/202612090001_roster_import.sql", import.meta.url), "utf8");
 const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/202612090002_review_integrity.sql", import.meta.url), "utf8");
 const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/202612090003_rls_helper_isolation.sql", import.meta.url), "utf8");
+const joinCodeMigration = await readFile(new URL("../supabase/migrations/202612090004_assignment_join_code_gate.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -157,4 +158,21 @@ test("RLS policies use statement-scoped auth identity and foreign keys have cove
   ]) {
     assert.match(rlsHardeningMigration, new RegExp(`create index if not exists ${index}`));
   }
+});
+
+
+test("assignment join code is verified server-side before listing, creating or joining a team", () => {
+  assert.match(joinCodeMigration, /verified_assignment_id uuid references public\.assignments/);
+  assert.match(joinCodeMigration, /verified_at timestamptz/);
+  assert.match(joinCodeMigration, /Only students can look up assignment join codes/);
+  for (const fn of ["list_joinable_teams", "create_team_and_join", "join_team_by_id"]) {
+    const start = joinCodeMigration.indexOf(`create or replace function public.${fn}(`);
+    assert.notEqual(start, -1, `${fn} function must be replaced`);
+    const next = joinCodeMigration.indexOf("create or replace function public.", start + 1);
+    const body = joinCodeMigration.slice(start, next === -1 ? undefined : next);
+    assert.match(body, /verified_assignment_id/);
+    assert.match(body, /verified_at >= now\(\) - interval '10 minutes'/);
+  }
+  assert.match(joinCodeMigration, /A failed\/new lookup invalidates any previous assignment proof/);
+  assert.match(joinCodeMigration, /Too many assignment-code attempts/);
 });

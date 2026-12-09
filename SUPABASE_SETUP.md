@@ -84,8 +84,8 @@ Use three separate browser profiles (or two separate browsers plus a private win
 1. Register two student accounts. Confirm **Confirm email** is OFF if you're using the current development setup.
 2. Promote a third account to Teacher using the SQL above.
 3. Sign in as Teacher and create an assignment. Copy its join code.
-4. Sign in as Student A, use the join code and create a team.
-5. Sign in as Student B, use the same code and join that team.
+4. Sign in as Student A, use the join code and create a team. The backend must reject attempts to create or browse teams using only an assignment UUID without a recent valid code lookup.
+5. Sign in as Student B, use the same code and join that team. The backend must reject joining by team UUID until that student has independently verified the assignment join code.
 6. As the team lead, generate a plan. Confirm both students see the same task owners and deadlines after reload.
 7. As the assigned student, log hours and a meaningful progress note, then submit evidence.
 8. As the other student, vote **Needs changes** and enter concrete feedback.
