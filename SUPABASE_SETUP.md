@@ -110,7 +110,7 @@ Only run this after applying migration 002:
 
 The submission workflow is available on the `simplified-submissions` branch and requires the new migration:
 
-`supabase/migrations/20261210120000_submission_storage.sql`
+`supabase/migrations/20261209192943_submission_storage.sql`
 
 After reviewing and testing that branch, apply this migration to the target Supabase project once. It creates a private `task-submissions` bucket and the versioned `public.task_submissions` table. It also replaces the submission RPC so an assigned student can submit without creating a progress update or logging hours.
 
