@@ -74,7 +74,10 @@ test("connected roster import is restricted to the assignment teacher", () => {
   assert.match(rosterMigration, /on conflict \(assignment_id, user_id\) do nothing/i);
   assert.match(rosterMigration, /grant execute on function public\.import_assignment_roster\(uuid, jsonb\) to authenticated/i);
   assert.doesNotMatch(rosterMigration, /insert into auth\.users/i);
-  assert.match(app, /Students: renderTeacherStudents/);
+  assert.match(app, /id: "students", label: "Student records", render: renderTeacherStudents/);
+  assert.match(app, /id: "presentation", label: "Contribution", render: renderPresentation/);
+  assert.match(app, /\["Assignments", "Monitor", "Reports"\]/);
+  assert.match(app, /\["My Work", "My Team"\]/);
   assert.match(app, /view-student-record/);
   assert.doesNotMatch(app, /CSV roster import is still demo-only/);
 });

@@ -13,7 +13,7 @@ import {
 } from "./engine.js";
 
 const app = document.querySelector("#app");
-const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", toastTimer: null };
+const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", monitorView: "attention", toastTimer: null };
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
@@ -53,16 +53,29 @@ function render() {
   const s = loadState();
   const user = currentUser();
   if (!user) { app.innerHTML = renderAuth(s); return; }
+  if (user.role === "TEACHER") {
+    const monitorRoutes = { Attention: "attention", Teams: "teams", Students: "students", Presentation: "presentation" };
+    if (monitorRoutes[ui.page]) {
+      ui.monitorView = monitorRoutes[ui.page];
+      ui.page = "Monitor";
+    }
+  } else if (ui.page === "Team") {
+    ui.page = "My Team";
+  }
   const pages = user.role === "TEACHER"
-    ? ["Assignments", "Attention", "Teams", "Students", "Presentation", "Reports"]
-    : ["My Work", "Team", "Tasks", "Progress", "Reviews", "Portfolio"];
-  if (!pages.includes(ui.page)) ui.page = pages[0];
+    ? ["Assignments", "Monitor", "Reports"]
+    : ["My Work", "My Team"];
+  const internalPages = user.role === "TEACHER"
+    ? []
+    : ["Tasks", "Progress", "Reviews", "Portfolio"];
+  if (![...pages, ...internalPages].includes(ui.page)) ui.page = pages[0];
+  const activePage = user.role === "STUDENT" && internalPages.includes(ui.page) ? "My Work" : ui.page;
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand-lockup"><div class="brand-mark">K</div><div><div class="brand-name">kormochitro</div><div class="brand-tag">TEAMWORK, MADE VISIBLE</div></div></div>
         <div class="workspace-label">WORKSPACE</div>
-        <nav class="side-nav">${pages.map((p, i) => `<button class="nav-item ${ui.page === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${p === "My Work" && user.role === "STUDENT" && reviewQueue(s, user).length ? `<span class="nav-count">${reviewQueue(s, user).length}</span>` : ""}</button>`).join("")}</nav>
+        <nav class="side-nav">${pages.map((p, i) => `<button class="nav-item ${activePage === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${p === "My Work" && user.role === "STUDENT" && reviewQueue(s, user).length ? `<span class="nav-count">${reviewQueue(s, user).length}</span>` : ""}</button>`).join("")}</nav>
         <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "MVP 0.3" : "DEMO 0.1"}</div></div>
       </aside>
       <main class="main-area">
@@ -77,7 +90,7 @@ function render() {
 }
 
 function navIcon(page) {
-  return ({ "My Work": "▦", Team: "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Attention: "◎", Teams: "♙", Students: "♧", Presentation: "▥", Reports: "⇩" })[page] || "·";
+  return ({ "My Work": "▦", "My Team": "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Monitor: "◎", Reports: "⇩" })[page] || "·";
 }
 
 function renderAuth(s) {
@@ -111,9 +124,9 @@ function pageHeading(eyebrow, title, subtitle, actions = "") {
 }
 function renderPage(s, user) {
   if (user.role === "TEACHER") {
-    return ({ Assignments: renderAssignments, Attention: renderAttention, Teams: renderTeacherTeams, Students: renderTeacherStudents, Presentation: renderPresentation, Reports: renderReports })[ui.page](s, user);
+    return ({ Assignments: renderAssignments, Monitor: renderMonitor, Reports: renderReports })[ui.page](s, user);
   }
-  return ({ "My Work": renderMyWork, Team: renderStudentTeam, Tasks: renderStudentTasks, Progress: renderProgress, Reviews: renderReviews, Portfolio: renderPortfolio })[ui.page](s, user);
+  return ({ "My Work": renderMyWork, "My Team": renderStudentTeam, Tasks: renderStudentTasks, Progress: renderProgress, Reviews: renderReviews, Portfolio: renderPortfolio })[ui.page](s, user);
 }
 
 function renderAssignments(s, user) {
@@ -128,6 +141,16 @@ function renderAssignments(s, user) {
   return `${pageHeading("TEACHER WORKSPACE", "Assignments", "Set the brief, share one code, and let teams take it from there.", `<span class="soft-stat">${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}</span>`)}${form}<div class="section-heading"><div><h2>Your assignments</h2><p>Join codes and class progress at a glance.</p></div></div>${cards}<section class="panel import-panel"><div><div class="eyebrow">OPTIONAL SETUP</div><h3>Already have a class spreadsheet?</h3><p>Import <code>StudentID,Name,Email,Team,Topic</code>. Students must register first; Student ID and email must match their accounts.</p><button type="button" class="text-btn small" data-action="download-roster-template">Download CSV template</button></div><form data-form="import-roster" class="import-controls"><select name="assignmentId" required>${assignments.map(a => `<option value="${a.id}">${esc(a.title)}</option>`).join("")}</select><label class="file-button">Choose CSV<input type="file" name="roster" accept=".csv,text/csv" required></label><button type="submit" class="outline-btn">Import roster</button></form></section>`;
 }
 
+function renderMonitor(s, user) {
+  const views = [
+    { id: "attention", label: "Attention", render: renderAttention },
+    { id: "teams", label: "Teams", render: renderTeacherTeams },
+    { id: "students", label: "Student records", render: renderTeacherStudents },
+    { id: "presentation", label: "Contribution", render: renderPresentation }
+  ];
+  const active = views.find(view => view.id === ui.monitorView) || views[0];
+  return `<div class="filter-tabs monitor-tabs">${views.map(view => `<button type="button" data-action="monitor-view" data-view="${view.id}" class="${active.id === view.id ? "active" : ""}">${view.label}</button>`).join("")}</div>${active.render(s, user)}`;
+}
 function renderAttention(s, user) {
   const items = attentionItems(s, user.id);
   const counts = { HIGH: items.filter(i => i.level === "HIGH").length, MEDIUM: items.filter(i => i.level === "MEDIUM").length, LOW: items.filter(i => i.level === "LOW").length };
@@ -334,14 +357,16 @@ document.addEventListener("click", async event => {
       const value = button.dataset.value;
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(value).then(() => toast("Join code copied.")).catch(() => toast(`Join code: ${value}`, "info"));
       else toast(`Join code: ${value}`, "info");
+    } else if (action === "monitor-view") {
+      ui.monitorView = button.dataset.view || "attention"; ui.page = "Monitor"; render();
     } else if (action === "select-assignment") {
-      ui.selectedAssignmentId = button.dataset.id; ui.selectedTeamId = ""; render();
+      ui.selectedAssignmentId = button.dataset.id; ui.selectedTeamId = ""; ui.monitorView = "teams"; ui.page = "Monitor"; render();
       document.querySelector("[data-change='assignment-select']")?.scrollIntoView({ behavior: "smooth", block: "center" });
     } else if (action === "open-team") {
       const targetProject = s.projects.find(p => p.id === button.dataset.id);
       ui.selectedTeamId = button.dataset.id;
       if (targetProject) ui.selectedAssignmentId = targetProject.assignmentId;
-      ui.page = "Teams"; render();
+      ui.monitorView = "teams"; ui.page = "Monitor"; render();
       document.querySelector(".team-detail-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (action === "clear-lookup") {
       ui.joinAssignmentId = ""; ui.joinAssignment = null; ui.joinTeams = []; render();
@@ -400,7 +425,8 @@ document.addEventListener("click", async event => {
       if (!targetProject) throw new Error("This student's record is not available in your assignments.");
       ui.selectedAssignmentId = targetProject.assignmentId;
       ui.selectedStudentId = targetId;
-      ui.page = "Students";
+      ui.monitorView = "students";
+      ui.page = "Monitor";
       render();
     } else if (action === "download-roster-template") {
       const csv = "StudentID,Name,Email,Team,Topic\r\n";
