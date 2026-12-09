@@ -4,6 +4,14 @@ Kormochitro is a student teamwork workspace for assignment planning, skill-aware
 
 ## Versions
 
+### v0.4 — Direct submissions
+
+- Students can submit a PDF, Word document, PowerPoint/ODT/ODP file, a web link, or a combination directly from an assigned task.
+- Hour logging and a separate progress entry are no longer prerequisites for submission; a short note is optional.
+- Each resubmission is preserved as a separate version for peer and teacher review.
+- Uploaded files are kept in a private Supabase Storage bucket, limited to 20 MiB, and accessible to the task's team and assignment teacher.
+- The local demo remains link-only; file uploads require the connected Supabase workspace.
+
 ### v0.3 — Feature completion
 
 - Connected CSV roster import for students who already have Kormochitro accounts. Student ID and email must match; team capacity and assignment ownership are checked in one database transaction.
@@ -33,6 +41,7 @@ The local demo remains available from the sign-in screen. It uses fictional samp
 - CSV parser and validation: `src/roster.js`
 - Database migration 001: `supabase/migrations/202612080001_connected_mvp.sql`
 - Database migration 002: `supabase/migrations/202612090001_roster_import.sql`
+- Database migration 003: `supabase/migrations/20261209192943_submission_storage.sql`
 - Student-ID login Edge Function: `supabase/functions/login-by-id/index.ts`
 - Setup steps and connected smoke tests: `SUPABASE_SETUP.md`
 
