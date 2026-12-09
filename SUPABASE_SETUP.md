@@ -2,16 +2,20 @@
 
 This version keeps GitHub Pages as the frontend host and uses Supabase Auth + Postgres for the connected workspace. The publishable key is configured in `src/supabase-client.js`; it is meant for browser use. **Never put a Supabase secret/service-role key in the repository, GitHub Pages, or this chat.**
 
-## 1. Apply the database migrations
+## 1. Database setup
 
-The v0.2 connected schema must already exist.
+The core connected workflow uses `supabase/migrations/202612080001_connected_mvp.sql`. It is already applied to the configured Supabase project; do not rerun it on a populated project.
+
+The separate `supabase/migrations/202612090001_roster_import.sql` migration enables **optional CSV roster import only**. It is not required for assignment creation, teams, task plans, progress, evidence, reviews or reports.
+
+Only when you are ready to use CSV roster import:
 
 1. Open the Supabase project: `https://supabase.com/dashboard/project/vhenijjxfsilpypaulip`.
 2. Open **SQL Editor** and create a new query.
 3. Copy the complete contents of `supabase/migrations/202612090001_roster_import.sql` into the editor.
 4. Run it and confirm it completes without an error.
 
-Do not re-run or replace the original schema migration on a populated project. Migration 002 adds the connected roster-import RPC without deleting or rebuilding existing tables or student accounts. For a brand-new project, apply migration 001 first, then migration 002.
+For a brand-new Supabase project, apply migration 001 first. Apply migration 002 only if CSV roster import is needed. Neither migration should be rerun blindly on a populated project.
 
 ## 2. Configure Auth URLs and email confirmation
 
@@ -73,22 +77,34 @@ The browser checks CSV formatting and duplicate rows. The database then checks t
 
 After a successful import, open **Teams** or **Students** to inspect the imported class.
 
-## 6. Connected workflow smoke test
+## 6. Connected core acceptance test
 
-Use two separate browser profiles (or one normal and one private window):
+Use three separate browser profiles (or two separate browsers plus a private window): one Teacher, Student A and Student B. Use a disposable test assignment.
 
 1. Register two student accounts. Confirm **Confirm email** is OFF if you're using the current development setup.
 2. Promote a third account to Teacher using the SQL above.
-3. Sign in as Teacher, create an assignment, and copy its join code.
-4. Sign in as Student A, use the join code, and create a team.
-5. Sign in as Student B, use the same code, and join that team.
-6. As the team lead, generate a plan. Confirm both students see the same task list after reload.
-7. Log progress, submit a task with evidence, and vote from the other student account.
-8. Sign in as Teacher. Inspect the team, votes, audit trail and Presentation view.
-9. Open **Students** and inspect an individual student's assigned work and declared-versus-verified skills.
-10. Create or prepare a CSV containing the same two registered students, matching Student IDs/emails, a shared team name/topic, and import it into a separate test assignment. Confirm team size and membership counts.
+3. Sign in as Teacher and create an assignment. Copy its join code.
+4. Sign in as Student A, use the join code and create a team.
+5. Sign in as Student B, use the same code and join that team.
+6. As the team lead, generate a plan. Confirm both students see the same task owners and deadlines after reload.
+7. As the assigned student, log hours and a meaningful progress note, then submit evidence.
+8. As the other student, vote **Needs changes** and enter concrete feedback.
+9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Add another progress note if appropriate, then resubmit revised evidence.
+10. As the reviewer, accept the revised submission. Confirm the task becomes Completed and the accepted result survives reload.
+11. Sign in as Teacher. Open **Monitor → Teams**, inspect the task evidence, expand its progress log, inspect timestamped peer votes and the audit trail. Verify the teacher can see the progress note, hours, author and time.
+12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and hours. Open **Reports** and export the class CSV.
+13. Attempt a self-review and a student-side teacher override; both must be rejected. Confirm each account sees only its authorized assignments and teams.
 
-The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries.
+The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries. This connected multi-account flow is the release gate; the automated tests do not substitute for it.
+
+## 7. Optional roster-import test
+
+Only run this after applying migration 002:
+
+1. Create a separate test assignment.
+2. Prepare a CSV containing the same two registered students, matching Student IDs/emails, and one shared team name/topic.
+3. Import it from **Assignments** and confirm team size and memberships.
+4. Repeat the import and confirm duplicate memberships are not created.
 
 ## 7. Current feature boundaries
 
