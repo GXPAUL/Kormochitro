@@ -237,7 +237,7 @@ begin
       raise exception 'The uploaded file name is invalid.';
     end if;
 
-    if p_mime_type not in (
+    if p_mime_type is null or p_mime_type not in (
       'application/pdf',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
