@@ -167,16 +167,31 @@ export function logProgress(s, task, user, hours, note) {
   if (task.status === "PENDING") task.status = "IN_PROGRESS";
 }
 
-export function submitTask(s, task, user, evidence) {
+export function submitTask(s, task, user, submission) {
   if (task.assigneeId !== user.id) throw new Error("You can submit only your own tasks.");
   if (!["PENDING", "IN_PROGRESS"].includes(task.status)) throw new Error("This task cannot be submitted right now.");
-  if (!evidence.trim()) throw new Error("Add evidence before submitting.");
-  if (!s.progress.some(p => p.taskId === task.id)) throw new Error("Log at least one progress update before submitting.");
+  const input = typeof submission === "string" ? { legacyReference: submission } : (submission || {});
+  const externalUrl = String(input.externalUrl || "").trim();
+  const legacyReference = String(input.legacyReference || "").trim();
+  const note = String(input.note || "").trim();
+  if (!externalUrl && !legacyReference) throw new Error("Add a web link before submitting in the local demo.");
+  if (externalUrl) {
+    let parsed;
+    try { parsed = new URL(externalUrl); } catch { throw new Error("Enter a valid web link."); }
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Web links must begin with http:// or https://.");
+  }
+  if (note.length > 2000) throw new Error("Submission note must be 2,000 characters or fewer.");
   task.status = "IN_REVIEW";
   task.reviewRound += 1;
   task.submittedAt = nowISO();
-  task.evidence = evidence.trim();
-  s.audit.push({ id: uid("audit"), projectId: task.projectId, taskId: task.id, actorId: user.id, action: "SUBMITTED", note: `Evidence submitted for review, round ${task.reviewRound}.`, createdAt: nowISO() });
+  task.evidence = externalUrl || legacyReference;
+  s.submissions ||= [];
+  s.submissions.push({
+    id: uid("submission"), taskId: task.id, round: task.reviewRound, submittedBy: user.id,
+    externalUrl: externalUrl || null, legacyReference: legacyReference || null,
+    fileName: null, storagePath: null, mimeType: null, note, createdAt: task.submittedAt
+  });
+  s.audit.push({ id: uid("audit"), projectId: task.projectId, taskId: task.id, actorId: user.id, action: "SUBMITTED", note: `Evidence submitted for review, round ${task.reviewRound}.`, createdAt: task.submittedAt });
 }
 
 export function reviewQueue(s, user) {

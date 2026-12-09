@@ -68,7 +68,7 @@ function mapTask(row) {
 }
 
 export async function loadCloudWorkspace(authUser) {
-  const [profile, profiles, assignments, teams, members, tasks, progress, reviews, audit] = await Promise.all([
+  const [profile, profiles, assignments, teams, members, tasks, progress, submissions, reviews, audit] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", authUser.id).single(),
     supabase.from("profiles").select("*"),
     supabase.from("assignments").select("*"),
@@ -76,6 +76,7 @@ export async function loadCloudWorkspace(authUser) {
     supabase.from("team_members").select("*"),
     supabase.from("tasks").select("*"),
     supabase.from("progress_updates").select("*"),
+    supabase.from("task_submissions").select("*").order("created_at", { ascending: true }),
     supabase.from("reviews").select("*"),
     supabase.from("audit_log").select("*")
   ]);
@@ -99,6 +100,27 @@ export async function loadCloudWorkspace(authUser) {
       hours: Number(row.hours),
       note: row.note,
       createdAt: row.created_at
+    })),
+    submissions: await Promise.all((unwrap(submissions) || []).map(async row => {
+      let signedUrl = null;
+      if (row.storage_path) {
+        const signed = await supabase.storage.from("task-submissions").createSignedUrl(row.storage_path, 3600);
+        signedUrl = signed.error ? null : signed.data?.signedUrl || null;
+      }
+      return {
+        id: row.id,
+        taskId: row.task_id,
+        round: row.round,
+        submittedBy: row.submitted_by,
+        storagePath: row.storage_path,
+        fileName: row.file_name,
+        mimeType: row.mime_type,
+        signedUrl,
+        externalUrl: row.external_url,
+        legacyReference: row.legacy_reference,
+        note: row.note || "",
+        createdAt: row.created_at
+      };
     })),
     reviews: (unwrap(reviews) || []).map(row => ({
       id: row.id,
@@ -288,11 +310,70 @@ export async function logCloudProgress(taskId, hours, note) {
   }));
 }
 
-export async function submitCloudTask(taskId, evidence) {
-  return unwrap(await supabase.rpc("submit_task_for_review", {
-    p_task_id: taskId,
-    p_evidence: String(evidence).trim()
-  }));
+const SUBMISSION_BUCKET = "task-submissions";
+const FILE_TYPES = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  odt: "application/vnd.oasis.opendocument.text",
+  odp: "application/vnd.oasis.opendocument.presentation"
+};
+const MAX_SUBMISSION_BYTES = 20 * 1024 * 1024;
+
+export async function submitCloudTask(task, project, { file = null, externalUrl = "", note = "" } = {}) {
+  const link = String(externalUrl || "").trim();
+  const submissionNote = String(note || "").trim();
+  if (!file && !link) throw new Error("Choose a document or add a web link before submitting.");
+  if (link) {
+    let parsed;
+    try { parsed = new URL(link); } catch { throw new Error("Enter a valid web link."); }
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Web links must begin with http:// or https://.");
+    if (link.length > 2048) throw new Error("The web link is too long.");
+  }
+  if (submissionNote.length > 2000) throw new Error("Submission note must be 2,000 characters or fewer.");
+
+  let storagePath = null;
+  let fileName = null;
+  let mimeType = null;
+
+  if (file) {
+    if (file.size <= 0 || file.size > MAX_SUBMISSION_BYTES) throw new Error("Choose a file no larger than 20 MB.");
+    fileName = String(file.name || "").trim();
+    const extension = fileName.split(".").pop()?.toLowerCase();
+    mimeType = FILE_TYPES[extension];
+    if (!mimeType) throw new Error("Supported files: PDF, DOC/DOCX, PPT/PPTX, ODT and ODP.");
+    if (file.type && file.type !== mimeType) throw new Error("The file type does not match its extension.");
+    const sessionResult = await supabase.auth.getSession();
+    const session = unwrap(sessionResult).session;
+    if (!session?.user?.id) throw new Error("Your session expired. Please sign in again.");
+    const uniqueName = `${crypto.randomUUID()}.${extension}`;
+    storagePath = `${project.assignmentId}/${project.id}/${task.id}/${session.user.id}/${uniqueName}`;
+    const upload = await supabase.storage.from(SUBMISSION_BUCKET).upload(storagePath, file, {
+      cacheControl: "3600",
+      contentType: mimeType,
+      upsert: false
+    });
+    unwrap(upload);
+  }
+
+  try {
+    return unwrap(await supabase.rpc("submit_task_with_evidence", {
+      p_task_id: task.id,
+      p_storage_path: storagePath,
+      p_file_name: fileName,
+      p_mime_type: mimeType,
+      p_external_url: link || null,
+      p_note: submissionNote
+    }));
+  } catch (error) {
+    if (storagePath) {
+      const cleanup = await supabase.storage.from(SUBMISSION_BUCKET).remove([storagePath]);
+      if (cleanup.error) console.warn("Could not remove an unsubmitted evidence file:", cleanup.error.message);
+    }
+    throw error;
+  }
 }
 
 export async function castCloudVote(taskId, decision, comment) {

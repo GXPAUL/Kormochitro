@@ -13,6 +13,7 @@ function freshTeam(template = 'POSTER') {
   s.projects = [];
   s.tasks = [];
   s.progress = [];
+  s.submissions = [];
   s.reviews = [];
   s.audit = [];
   const teacher = s.users.find(u => u.role === 'TEACHER');
@@ -55,9 +56,9 @@ test('progress, evidence, peer acceptance and portfolio are connected', () => {
   const { s, students, project } = freshTeam();
   generatePlan(s, project, students[0]);
   const task = s.tasks.find(t => t.projectId === project.id && t.assigneeId === students[1].id);
-  logProgress(s, task, students[1], 1.5, 'Implemented the first module.');
-  assert.equal(task.status, 'IN_PROGRESS');
-  submitTask(s, task, students[1], 'Commit URL: https://example.test/commit/123');
+  assert.equal(task.status, 'PENDING');
+  submitTask(s, task, students[1], { externalUrl: 'https://example.test/commit/123', note: 'Implemented the first module.' });
+  assert.equal(s.progress.length, 0, 'submissions must not require unverifiable hours');
   assert.equal(task.status, 'IN_REVIEW');
   assert.equal(task.reviewRound, 1);
   assert.throws(() => castVote(s, task, students[1], 'ACCEPT', ''), /own task/i);
@@ -68,6 +69,41 @@ test('progress, evidence, peer acceptance and portfolio are connected', () => {
   const portfolio = portfolioForUser(s, students[1].id);
   assert.ok(portfolio.completed.some(t => t.id === task.id));
   assert.ok(task.completedAt);
+});
+
+
+test('direct link submission works without hours and each resubmission keeps its own version', () => {
+  const { s, students, project } = freshTeam();
+  generatePlan(s, project, students[0]);
+  const task = s.tasks.find(t => t.projectId === project.id && t.assigneeId === students[1].id);
+  assert.equal(s.progress.filter(p => p.taskId === task.id).length, 0);
+
+  submitTask(s, task, students[1], { externalUrl: 'https://example.test/v1', note: 'Initial version.' });
+  assert.equal(task.status, 'IN_REVIEW');
+  assert.equal(s.submissions.length, 1);
+  assert.equal(s.submissions[0].round, 1);
+
+  const reviewers = students.filter(student => student.id !== students[1].id);
+  assert.equal(castVote(s, task, reviewers[0], 'NEEDS_CHANGES', 'Please add the missing explanation.'), 'REWORK');
+  assert.equal(task.status, 'IN_PROGRESS');
+
+  submitTask(s, task, students[1], { externalUrl: 'https://example.test/v2', note: 'Added the explanation.' });
+  assert.equal(task.reviewRound, 2);
+  assert.equal(s.submissions.length, 2);
+  assert.deepEqual(s.submissions.map(item => item.externalUrl), [
+    'https://example.test/v1',
+    'https://example.test/v2'
+  ]);
+  assert.equal(s.progress.filter(p => p.taskId === task.id).length, 0);
+});
+
+test('demo submissions reject non-web protocols and blank evidence', () => {
+  const { s, students, project } = freshTeam();
+  generatePlan(s, project, students[0]);
+  const task = s.tasks.find(t => t.projectId === project.id && t.assigneeId === students[1].id);
+  assert.throws(() => submitTask(s, task, students[1], { externalUrl: 'javascript:alert(1)' }), /http|https/i);
+  assert.throws(() => submitTask(s, task, students[1], { note: 'No evidence' }), /web link/i);
+  assert.equal(task.status, 'PENDING');
 });
 
 test('peer review resolves as soon as a strict acceptance majority is reached', () => {

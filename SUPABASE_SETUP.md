@@ -87,17 +87,17 @@ Use three separate browser profiles (or two separate browsers plus a private win
 4. Sign in as Student A, use the join code and create a team. The backend must reject attempts to create or browse teams using only an assignment UUID without a recent valid code lookup.
 5. Sign in as Student B, use the same code and join that team. The backend must reject joining by team UUID until that student has independently verified the assignment join code.
 6. As the team lead, generate a plan. Confirm both students see the same task owners and deadlines after reload.
-7. As the assigned student, log hours and a meaningful progress note, then submit evidence.
+7. As the assigned student, submit a PDF/Office document or web link directly. No hours or separate progress entry should be required.
 8. As the other student, vote **Needs changes** and enter concrete feedback.
-9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Add another progress note if appropriate, then resubmit revised evidence.
+9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Submit the revised file/link directly; a new hour log must not be required.
 10. As the reviewer, accept the revised submission. Confirm the task becomes Completed without waiting for any additional silent reviewers once a strict acceptance majority is reached; the accepted result survives reload.
-11. Sign in as Teacher. Open **Monitor → Teams**, inspect the task evidence, expand its progress log, inspect timestamped peer votes and the audit trail. Verify the teacher can see the progress note, hours, author and time.
-12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and hours. Open **Reports** and export the class CSV.
+11. Sign in as Teacher. Open **Monitor → Teams**, open the student's submitted file/link, inspect timestamped peer votes and the audit trail. Any progress/hour records shown are legacy history only; new submissions do not create them.
+12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and accepted work. Open **Reports** and export the class CSV.
 13. Attempt a self-review and a student-side teacher override; both must be rejected. As Teacher, confirm a Pending task cannot be accepted before student evidence exists, but a submitted or returned task can be decided with a reason. Confirm each account sees only its authorized assignments and teams.
 
 The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries. This connected multi-account flow is the release gate; the automated tests do not substitute for it.
 
-## 7. Optional roster-import test
+## 9. Optional roster-import test
 
 Only run this after applying migration 002:
 
@@ -106,11 +106,27 @@ Only run this after applying migration 002:
 3. Import it from **Assignments** and confirm team size and memberships.
 4. Repeat the import and confirm duplicate memberships are not created.
 
-## 7. Current feature boundaries
+## 10. Direct task submissions
+
+The submission workflow is available on the `simplified-submissions` branch and requires the new migration:
+
+`supabase/migrations/20261209192943_submission_storage.sql`
+
+This migration has already been applied to the configured Supabase project and is recorded as version `20261209192943`. Do not apply it again there. It creates a private `task-submissions` bucket and the versioned `public.task_submissions` table, and replaces the submission RPC so an assigned student can submit without creating a progress update or logging hours.
+
+Supported file types: PDF, DOC, DOCX, PPT, PPTX, ODT and ODP. Maximum file size: 20 MiB. A submission must contain at least one file or an HTTP(S) link; both can be attached. The note is optional and limited to 2,000 characters.
+
+Files remain in a private bucket. The database/storage policies restrict uploads to the task's assigned student and reads to that team's members and the assignment teacher. The app generates short-lived signed links for authorized users. Each resubmission is saved as another round, preserving previous evidence.
+
+The local demo supports web links only. Direct file uploads require the connected Supabase workspace.
+
+The database schema is ready, but the connected end-to-end file-upload flow still needs a live student/teacher acceptance test after the frontend branch is merged and deployed. Do not rerun the migration on the current project.
+
+## 11. Current feature boundaries
 
 - CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
 - Student records are scoped to assignments and records visible to the signed-in teacher, not university-wide.
-- Evidence is currently stored as a text/link reference. File uploads are not enabled.
+- New task submissions use private file storage or web links with version history; the local demo remains link-only.
 - Shared changes refresh after actions and when a user returns focus to the tab; realtime push is not enabled.
 - Login-function in-memory throttling is only a first layer, not a complete public-service rate-limiting system.
 - GitHub Pages deployment does not apply Supabase database migrations or deploy Edge Functions automatically.
