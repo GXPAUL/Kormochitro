@@ -97,7 +97,7 @@ Use three separate browser profiles (or two separate browsers plus a private win
 
 The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries. This connected multi-account flow is the release gate; the automated tests do not substitute for it.
 
-## 7. Optional roster-import test
+## 9. Optional roster-import test
 
 Only run this after applying migration 002:
 
@@ -106,7 +106,23 @@ Only run this after applying migration 002:
 3. Import it from **Assignments** and confirm team size and memberships.
 4. Repeat the import and confirm duplicate memberships are not created.
 
-## 7. Current feature boundaries
+## 7. Direct task submissions
+
+The submission workflow is available on the `simplified-submissions` branch and requires the new migration:
+
+`supabase/migrations/20261210120000_submission_storage.sql`
+
+After reviewing and testing that branch, apply this migration to the target Supabase project once. It creates a private `task-submissions` bucket and the versioned `public.task_submissions` table. It also replaces the submission RPC so an assigned student can submit without creating a progress update or logging hours.
+
+Supported file types: PDF, DOC, DOCX, PPT, PPTX, ODT and ODP. Maximum file size: 20 MiB. A submission must contain at least one file or an HTTP(S) link; both can be attached. The note is optional and limited to 2,000 characters.
+
+Files remain in a private bucket. The database/storage policies restrict uploads to the task's assigned student and reads to that team's members and the assignment teacher. The app generates short-lived signed links for authorized users. Each resubmission is saved as another round, preserving previous evidence.
+
+The local demo supports web links only. Direct file uploads require the connected Supabase workspace.
+
+Do not apply this migration directly to the populated production project until the branch and its connected acceptance test have passed.
+
+## 8. Current feature boundaries
 
 - CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
 - Student records are scoped to assignments and records visible to the signed-in teacher, not university-wide.
