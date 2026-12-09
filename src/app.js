@@ -403,8 +403,8 @@ document.addEventListener("click", async event => {
       ui.page = "Students";
       render();
     } else if (action === "download-roster-template") {
-      const csv = "StudentID,Name,Email,Team,Topic\\r\\n";
-      const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const csv = "StudentID,Name,Email,Team,Topic\r\n";
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -412,7 +412,7 @@ document.addEventListener("click", async event => {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast("CSV template downloaded.");
     } else if (action === "export-report") { exportReport(s, user); }
   } catch (error) { toast(error.message || "Something went wrong.", "error"); }
