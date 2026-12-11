@@ -1,6 +1,6 @@
 # Kormochitro Core Specification v2
 
-**Release:** v0.5.0 — Decluttered core and task distribution
+**Release:** v0.5.1 — Final handoff
 
 ## Product purpose
 
@@ -61,7 +61,7 @@ This is a lightweight workload check. Task counts cannot prove equal difficulty.
 
 Legacy database columns, old progress records, and compatibility functions remain untouched for existing records. New screens and task distribution do not depend on them.
 
-## Deferred after v0.5.0
+## Deferred after v0.5
 
 - A recipient-specific student/teacher notification center with unread state and deep links.
 - A team resource library for accepted files and shared links.
@@ -70,7 +70,7 @@ Legacy database columns, old progress records, and compatibility functions remai
 
 These should be designed after the core task lifecycle has been tested, not represented by placeholder controls.
 
-## v0.5.0 acceptance checks
+## v0.5 acceptance checks
 
 1. A team lead can create a task using each preset.
 2. Slide ranges are balanced, complete, and non-overlapping.
@@ -86,3 +86,14 @@ These should be designed after the core task lifecycle has been tested, not repr
 12. Existing auth, RLS, private uploads, versioned submissions, peer reviews, and teacher decisions still work with separate connected accounts.
 
 A passing unit suite does not replace a connected multi-account acceptance test.
+
+
+## v0.5.1 release state
+
+- The task-distribution migration is applied to the connected Supabase project as version `20261211173857`.
+- Both task-distribution RPCs are present. `authenticated` can execute them; `anon` and `PUBLIC` cannot.
+- The submission bucket is private with a 20 MiB limit and the supported document/presentation MIME allowlist.
+- GitHub Pages and CI workflows pass on the current `main` release.
+- The remaining release gate is a manual connected test with separate student and teacher accounts. The exact steps and pass conditions are in `FINAL_HANDOFF.md`.
+
+Do not mark the project as fully accepted until that connected test has been completed. This release is the capstone prototype handoff, not a claim of readiness for unrestricted public launch.

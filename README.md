@@ -1,24 +1,33 @@
-# Kormochitro · v0.5.0
+# Kormochitro · v0.5.1
 
 Kormochitro is a lightweight student teamwork workspace for assignment planning, task distribution, evidence submission, peer review, and teacher oversight.
 
-## v0.5.0 — Decluttered core and task distribution
+**Live app:** https://gxpaul.github.io/Kormochitro/
 
-- Team leads create assignment-specific tasks using editable presets: Slide making, Research, Report writing, Coding / implementation, Design & diagrams, Data collection, Testing, and Custom.
-- Kormochitro creates exactly one independently trackable part per current team member.
-- Slide tasks are split into balanced slide ranges. Other task types accept topics, chapters, features, modules, or components, grouped across team members.
-- Assignment distribution considers existing unfinished task counts and randomizes ties. The lead can preview, reshuffle, adjust ownership, and confirm.
-- Team leads can reassign Pending or In progress tasks with an audit reason. Existing evidence and review history remain attached.
-- Student and team dashboards show accepted-task progress bars and task counts.
-- Hour entry, hour totals, effort points, effort shares, and hour/effort CSV columns are removed from the user interface. Legacy database columns and historical records remain for compatibility.
+## Release status
 
-## Existing workflow retained
+- The v0.5 task-distribution and reassignment database migration is applied to the connected Supabase project.
+- GitHub Pages deployment is successful, and the CI workflows pass.
+- Student-ID/email login is deployed as the `login-by-id` Edge Function.
+- The `task-submissions` Storage bucket is private, limited to 20 MiB per file, and restricted to the supported document/presentation formats.
+- **Still required before sign-off:** one connected end-to-end test using separate student and teacher accounts. Follow [FINAL_HANDOFF.md](FINAL_HANDOFF.md).
 
-Authentication and roles, teacher assignments, team creation/joining, roster import, private document uploads, direct submissions, version history, peer review, teacher review/override, audit history, and class CSV export.
+## Core workflow
 
-## Deferred
+- Teachers create assignment briefs and manage student teams.
+- Student leads create tasks from editable presets: Slide making, Research, Report writing, Coding / implementation, Design & diagrams, Data collection, Testing, and Custom.
+- Kormochitro creates exactly one independently trackable task part for each current team member.
+- Slide ranges are balanced. Other presets group entered topics, chapters, features, modules, or components across the team.
+- Workload is estimated from unfinished task counts. Leads can preview, reshuffle, adjust owners, and confirm.
+- Leads can reassign Pending or In progress work with an audit reason. Existing task evidence and review history remain attached.
+- Students submit documents, links, or both; teammates review submissions; teachers can inspect evidence and make documented decisions.
+- Team and individual dashboards show task status and accepted-work progress.
 
-A recipient-specific notification center and a shared library for accepted team resources are not included in v0.5. They are the next sensible additions after the new task workflow is exercised with real student and teacher accounts.
+## Deliberate exclusions
+
+Students do not log hours. Hour totals, effort points, effort shares, and effort-based contribution scores are not shown in the interface or CSV exports. Legacy columns and records remain for compatibility.
+
+A notification center, shared team resource library, multi-owner tasks, and AI-generated breakdowns are deferred. They are not represented as finished features.
 
 ## Project structure
 
@@ -27,14 +36,15 @@ A recipient-specific notification center and a shared library for accepted team 
 - `src/engine.js` — local task rules and validation
 - `src/data.js` — demo data and task presets
 - `src/cloud.js` — Supabase data adapter
-- `supabase/migrations/20261211190000_task_distribution.sql` — checked task distribution and reassignment RPCs
-- `tests/` — engine and task distribution tests
+- `supabase/migrations/20261211173857_task_distribution.sql` — checked task distribution and reassignment RPCs (already applied to the connected project)
+- `tests/` — engine, task distribution, and connected-contract tests
+- `FINAL_HANDOFF.md` — final human acceptance checklist and known limitations
 
-## Checks
+## Local checks
 
 ```bash
 npm test
 npm run check
 ```
 
-Apply the new Supabase migration before exercising v0.5 task distribution in connected mode. Then verify creation, reassignment, submissions, and review with separate lead/member/teacher accounts. Automated tests do not replace connected multi-account testing.
+Automated tests validate local rules and important client/database contracts. They do **not** replace the connected multi-account acceptance test.
