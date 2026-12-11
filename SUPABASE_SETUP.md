@@ -132,7 +132,7 @@ It corrects Storage RLS expressions to reference `storage.objects.name` explicit
 
 The web file input no longer filters the phone's native file browser by extension. The app validates supported file extensions after selection and does not reject Android/iOS file providers that report a generic MIME type. In the connected workspace the selected file is uploaded to the private bucket. Demo mode can test selection but cannot upload; the header must show `CONNECTED`.
 
-## 11. Current feature boundaries
+## 12. Current feature boundaries
 
 - CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
 - Student records are scoped to assignments and records visible to the signed-in teacher, not university-wide.
