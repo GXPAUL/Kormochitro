@@ -1,66 +1,40 @@
-# Kormochitro
+# Kormochitro · v0.5.0
 
-Kormochitro is a student teamwork workspace for assignment planning, skill-aware task distribution, progress tracking, peer review, teacher oversight and portfolio evidence.
+Kormochitro is a lightweight student teamwork workspace for assignment planning, task distribution, evidence submission, peer review, and teacher oversight.
 
-## Versions
+## v0.5.0 — Decluttered core and task distribution
 
-### v0.4 — Direct submissions
+- Team leads create assignment-specific tasks using editable presets: Slide making, Research, Report writing, Coding / implementation, Design & diagrams, Data collection, Testing, and Custom.
+- Kormochitro creates exactly one independently trackable part per current team member.
+- Slide tasks are split into balanced slide ranges. Other task types accept topics, chapters, features, modules, or components, grouped across team members.
+- Assignment distribution considers existing unfinished task counts and randomizes ties. The lead can preview, reshuffle, adjust ownership, and confirm.
+- Team leads can reassign Pending or In progress tasks with an audit reason. Existing evidence and review history remain attached.
+- Student and team dashboards show accepted-task progress bars and task counts.
+- Hour entry, hour totals, effort points, effort shares, and hour/effort CSV columns are removed from the user interface. Legacy database columns and historical records remain for compatibility.
 
-- Students can submit a PDF, Word document, PowerPoint/ODT/ODP file, a web link, or a combination directly from an assigned task.
-- Hour logging and a separate progress entry are no longer prerequisites for submission; a short note is optional.
-- Each resubmission is preserved as a separate version for peer and teacher review.
-- Uploaded files are kept in a private Supabase Storage bucket, limited to 20 MiB, and accessible to the task's team and assignment teacher.
-- The local demo remains link-only; file uploads require the connected Supabase workspace.
-- Mobile file selection does not pre-filter the phone's Files picker; supported extensions are checked after selection, and generic mobile MIME metadata is tolerated.
-- Workspace focus refresh is paused while the submission form is open, preventing the native file picker from losing its selection.
+## Existing workflow retained
 
-### v0.3 — Feature completion
+Authentication and roles, teacher assignments, team creation/joining, roster import, private document uploads, direct submissions, version history, peer review, teacher review/override, audit history, and class CSV export.
 
-- Connected CSV roster import for students who already have Kormochitro accounts. Student ID and email must match; team capacity and assignment ownership are checked in one database transaction.
-- Teacher Student Records page with assignment filtering, cross-team contribution history within the teacher's workspace, and declared-versus-verified skill records.
-- Team members can see each other's declared skills instead of only a skill count.
-- Downloadable CSV header template and validation for quoted fields, duplicate IDs/emails, malformed rows and inconsistent team topics.
+## Deferred
 
-### v0.2 — Connected MVP
+A recipient-specific notification center and a shared library for accepted team resources are not included in v0.5. They are the next sensible additions after the new task workflow is exercised with real student and teacher accounts.
 
-- Supabase Auth registration and sign-in (email or student ID)
-- Student profiles by default; teacher role is administrator-approved
-- Shared Postgres workspace for assignments, teams, tasks, progress, reviews and audit records
-- Server-side checks for team creation/join limits, task assignment, progress submission, peer votes and teacher overrides
-- Row Level Security restricts student and teacher visibility
-- GitHub Pages remains the frontend host
+## Project structure
 
-### v0.1 — Local demo
+- `index.html` — application entry point
+- `src/app.js` — interface and event handling
+- `src/engine.js` — local task rules and validation
+- `src/data.js` — demo data and task presets
+- `src/cloud.js` — Supabase data adapter
+- `supabase/migrations/20261211190000_task_distribution.sql` — checked task distribution and reassignment RPCs
+- `tests/` — engine and task distribution tests
 
-The local demo remains available from the sign-in screen. It uses fictional sample data stored in the current browser and is not shared across devices.
-
-## Start here
-
-- Frontend: `index.html`
-- App UI and actions: `src/app.js`
-- Supabase client: `src/supabase-client.js`
-- Connected data adapter and RPC calls: `src/cloud.js`
-- CSV parser and validation: `src/roster.js`
-- Database migration 001: `supabase/migrations/202612080001_connected_mvp.sql`
-- Database migration 002: `supabase/migrations/202612090001_roster_import.sql`
-- Database migration 003: `supabase/migrations/20261209192943_submission_storage.sql`
-- Database migration 004: `supabase/migrations/20261211162009_mobile_storage_path_policies.sql`
-- Student-ID login Edge Function: `supabase/functions/login-by-id/index.ts`
-- Setup steps and connected smoke tests: `SUPABASE_SETUP.md`
-
-## Roster import rules
-
-Roster import matches existing student accounts; it does not create Auth users or temporary passwords. Every student must register first. The Student ID and email in the CSV must match that student's profile. The database validates all rows, assignment ownership, duplicate identifiers, team topics and capacity before writing anything. A rejected import does not partially apply.
-
-## Security notes
-
-The browser uses only the Supabase publishable key. Never commit a Supabase secret/service-role key. RLS is enabled for every application table, and task/progress/review/roster writes are routed through checked Postgres functions rather than direct table writes. Public registration creates Students only; a trusted administrator must promote teacher profiles.
-
-## Local checks
+## Checks
 
 ```bash
 npm test
 npm run check
 ```
 
-Automated tests do not replace applying the Supabase migrations and completing the connected workflow smoke test in `SUPABASE_SETUP.md`.
+Apply the new Supabase migration before exercising v0.5 task distribution in connected mode. Then verify creation, reassignment, submissions, and review with separate lead/member/teacher accounts. Automated tests do not replace connected multi-account testing.

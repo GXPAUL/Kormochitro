@@ -94,11 +94,12 @@ test("connected roster client calls the validated import RPC", async () => {
   assert.match(cloud, /rpc\("import_assignment_roster"/);
 });
 
-test("teacher inspection exposes progress notes and timestamped peer decisions", () => {
-  assert.match(app, /const updates = progressForTask\(s, t\)/);
-  assert.match(app, /teacher-progress-log/);
-  assert.match(app, /fmtDateTime\(v\.createdAt\)/);
-  assert.match(app, /v\.comment/);
+test("teacher inspection shows evidence and timestamped peer decisions without hour logging", () => {
+  assert.ok(app.includes("const votes = taskVotes(s, task)"));
+  assert.ok(app.includes("renderTaskSubmissions(s, task)"));
+  assert.ok(app.includes("fmtDateTime(vote.createdAt)"));
+  assert.ok(app.includes("vote.comment"));
+  assert.doesNotMatch(app, /HOURS LOGGED|HOURS CONTRIBUTED|effort points|effort share/i);
 });
 
 test("students can see previous peer-review feedback and evidence when a task is returned", () => {
@@ -134,9 +135,9 @@ test("core database workflow enforces author, reviewer and teacher boundaries", 
 });
 
 test("teacher UI only offers overrides after a task has been submitted for review", () => {
-  assert.match(app, /const canTeacherDecide = t\.reviewRound > 0 && \["IN_REVIEW", "IN_PROGRESS"\]\.includes\(t\.status\)/);
-  assert.match(app, /Awaiting first submission/);
-  assert.match(app, /teacherDecisionControl/);
+  assert.ok(app.includes('task.reviewRound > 0 && ["IN_REVIEW", "IN_PROGRESS"].includes(task.status)'));
+  assert.ok(app.includes("Awaiting first submission"));
+  assert.ok(app.includes('data-form="override-task"'));
 });
 
 

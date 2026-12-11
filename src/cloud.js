@@ -302,6 +302,22 @@ export async function addCloudTask(teamId, task) {
   }));
 }
 
+
+export async function createCloudTaskParts(teamId, tasks) {
+  return unwrap(await supabase.rpc("add_team_task_parts", {
+    p_team_id: teamId,
+    p_tasks: tasks.map(taskPayload)
+  }));
+}
+
+export async function reassignCloudTask(taskId, newAssigneeId, reason) {
+  return unwrap(await supabase.rpc("reassign_team_task", {
+    p_task_id: taskId,
+    p_new_assignee_id: newAssigneeId,
+    p_reason: reason || "Team lead reassigned the task."
+  }));
+}
+
 export async function logCloudProgress(taskId, hours, note) {
   return unwrap(await supabase.rpc("log_task_progress", {
     p_task_id: taskId,
