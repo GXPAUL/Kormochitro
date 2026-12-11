@@ -1,4 +1,4 @@
-import { TASK_TYPES, TASK_PRESETS, TEMPLATE_LABELS } from "./data.js";
+import { TASK_TYPES, TEMPLATE_LABELS } from "./data.js";
 import { parseRosterCsv } from "./roster.js";
 import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
 import { supabase } from "./supabase-client.js";
@@ -8,12 +8,12 @@ import {
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
   joinTeam, submitTask,
   reviewQueue, castVote, teacherDecision, attentionItems, portfolioForUser, teamCompletion,
-  tasksForProject, assignmentForProject, membersForProject, projectForTask, taskVotes, memberTaskLoad, buildTaskParts, reassignTask,
+  tasksForProject, assignmentForProject, membersForProject, projectForTask, taskVotes, memberTaskLoad, reassignTask,
   reportRows
 } from "./engine.js";
 
 const app = document.querySelector("#app");
-const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", monitorView: "attention", taskPreview: null, toastTimer: null };
+const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", monitorView: "attention", toastTimer: null };
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
@@ -165,7 +165,7 @@ function renderAuth(s) {
       ? `<form data-form="login" class="stack-form"><label>Demo account<select name="userId" required>${demoUsers.map(u => `<option value="${esc(u.id)}">${esc(u.name)} — ${u.role === "TEACHER" ? "Teacher" : "Student"} (${esc(u.loginId)})</option>`).join("")}</select></label><button class="primary-btn full-btn" type="submit">Enter demo workspace <span>→</span></button></form><button class="text-btn full-btn" data-action="auth-login">Back to connected sign in</button>`
       : `<form data-form="cloud-login" class="stack-form"><label>Student ID or email<input name="loginId" required autocomplete="username" placeholder="e.g. 2026123 or you@example.com"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Your password"></label><button class="primary-btn full-btn" type="submit">Sign in <span>→</span></button></form><div class="auth-divider"><span>NEW TO KORMOCHITRO?</span></div><button class="outline-btn full-btn" data-action="auth-register">Create a student account</button><button class="text-btn full-btn" data-action="auth-demo">Explore the local demo</button>`;
 
-  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, contribution and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Fair task distribution, automatically.</small></div><div><span>02</span><b>Show the work</b><small>Progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>A portfolio built from accepted work.</small></div></div></div><div class="auth-foot">KORMOCHITRO · CONNECTED MVP</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">${demoView ? "DEMO ENVIRONMENT" : "WELCOME TO KORMOCHITRO"}</span><h2>${title}</h2><p class="muted">${description}</p>${ui.authError ? `<div class="auth-warning"><b>Connected setup needs attention</b><span>${esc(ui.authError)}</span></div>` : ""}${form}<div class="auth-warning"><b>${registerView ? "Student accounts only" : demoView ? "Demo data only" : "Account security"}</b><span>${registerView ? "Do not register as a teacher. Ask the project administrator to approve teacher access." : demoView ? "This is fictional sample data stored in this browser only." : "Your password is sent to Supabase Auth over HTTPS and is never stored by Kormochitro."}</span></div></div></div></div>`;
+  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, task ownership and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Create tasks around the real work, then assign owners.</small></div><div><span>02</span><b>Show the work</b><small>Project progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>Accepted work becomes a shared team resource.</small></div></div></div><div class="auth-foot">KORMOCHITRO · CONNECTED MVP</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">${demoView ? "DEMO ENVIRONMENT" : "WELCOME TO KORMOCHITRO"}</span><h2>${title}</h2><p class="muted">${description}</p>${ui.authError ? `<div class="auth-warning"><b>Connected setup needs attention</b><span>${esc(ui.authError)}</span></div>` : ""}${form}<div class="auth-warning"><b>${registerView ? "Student accounts only" : demoView ? "Demo data only" : "Account security"}</b><span>${registerView ? "Do not register as a teacher. Ask the project administrator to approve teacher access." : demoView ? "This is fictional sample data stored in this browser only." : "Your password is sent to Supabase Auth over HTTPS and is never stored by Kormochitro."}</span></div></div></div></div>`;
 }
 
 function renderStartupBanner(s, user) {
@@ -524,52 +524,6 @@ document.addEventListener("click", async event => {
       } else {
         joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
       }
-    } else if (action === "reshuffle-task-preview") {
-      const preview = ui.taskPreview;
-      if (!preview || preview.projectId !== button.dataset.id) throw new Error("Task preview not found.");
-      const project = s.projects.find(item => item.id === preview.projectId);
-      ui.taskPreview.tasks = buildTaskParts(s, project, user, preview.input);
-      render();
-    } else if (action === "cancel-task-preview") {
-      ui.taskPreview = null;
-      render();
-    } else if (action === "confirm-task-preview") {
-      const preview = ui.taskPreview;
-      if (!preview || preview.projectId !== button.dataset.id) throw new Error("Task preview not found.");
-      const project = s.projects.find(item => item.id === preview.projectId);
-      const owners = preview.tasks.map(task => task.assigneeId);
-      if (owners.length !== project.memberIds.length || new Set(owners).size !== project.memberIds.length || project.memberIds.some(id => !owners.includes(id))) {
-        throw new Error("Each team member must receive exactly one part. Correct the owners or reshuffle.");
-      }
-      if (isCloudMode()) {
-        await createCloudTaskParts(project.id, preview.tasks);
-        ui.taskPreview = null;
-        await refreshConnectedWorkspace();
-        render();
-      } else {
-        updateState(state => state.tasks.push(...preview.tasks));
-        ui.taskPreview = null;
-        render();
-      }
-      toast("Tasks distributed across the team.");
-    } else if (action === "open-notification") {
-      const notice = (s.notifications || []).find(item => item.id === button.dataset.id);
-      if (notice && !notice.readAt && isCloudMode()) {
-        await markCloudNotificationRead(notice.id);
-        await refreshConnectedWorkspace();
-      }
-      if (notice?.taskId) ui.selectedTask = notice.taskId;
-      const requestedPage = button.dataset.page || notice?.targetPage || "";
-      ui.page = user.role === "TEACHER" && requestedPage === "Reviews" ? "Monitor" : requestedPage;
-      render();
-    } else if (action === "mark-all-notifications-read") {
-      if (isCloudMode()) {
-        await markAllCloudNotificationsRead(user.id);
-        await refreshConnectedWorkspace();
-      } else {
-        updateState(state => { state.notifications = (state.notifications || []).map(item => ({ ...item, readAt: item.readAt || nowISO() })); });
-      }
-      render(); toast("Notifications marked as read.");
     } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
     else if (action === "view-student-record") {
@@ -615,23 +569,7 @@ document.addEventListener("change", event => {
     }
     return;
   }
-  if (field.dataset.change === "preview-assignee") {
-    const preview = ui.taskPreview;
-    const index = Number(field.dataset.index);
-    if (preview && preview.tasks[index]) {
-      preview.tasks[index].assigneeId = field.value;
-      render();
-    }
-  } else if (field.dataset.change === "task-preset") {
-    const preset = TASK_PRESETS[field.value];
-    const form = field.closest("form");
-    const slides = form?.querySelector('[data-preset-panel="slides"]');
-    const topics = form?.querySelector('[data-preset-panel="topics"]');
-    const hint = form?.querySelector("[data-preset-hint]");
-    if (slides) slides.hidden = preset?.mode !== "slides";
-    if (topics) topics.hidden = preset?.mode === "slides";
-    if (hint && preset) hint.textContent = preset.hint;
-  } else if (field.dataset.change === "assignment-select") {
+  if (field.dataset.change === "assignment-select") {
     ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
   } else if (field.dataset.change === "team-select") {
     ui.selectedTeamId = field.value; render();
