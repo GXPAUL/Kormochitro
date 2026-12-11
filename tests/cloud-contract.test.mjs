@@ -95,10 +95,10 @@ test("connected roster client calls the validated import RPC", async () => {
 });
 
 test("teacher inspection shows evidence and timestamped peer decisions without hour logging", () => {
-  assert.match(app, /const votes = taskVotes\\(s, task\\)/);
-  assert.match(app, /renderTaskSubmissions\\(s, task\\)/);
-  assert.match(app, /fmtDateTime\\(vote\\.createdAt\\)/);
-  assert.match(app, /vote\\.comment/);
+  assert.ok(app.includes("const votes = taskVotes(s, task)"));
+  assert.ok(app.includes("renderTaskSubmissions(s, task)"));
+  assert.ok(app.includes("fmtDateTime(vote.createdAt)"));
+  assert.ok(app.includes("vote.comment"));
   assert.doesNotMatch(app, /HOURS LOGGED|HOURS CONTRIBUTED|effort points|effort share/i);
 });
 
@@ -135,11 +135,10 @@ test("core database workflow enforces author, reviewer and teacher boundaries", 
 });
 
 test("teacher UI only offers overrides after a task has been submitted for review", () => {
-  assert.match(app, /task\\.reviewRound > 0 && \\["IN_REVIEW", "IN_PROGRESS"\\]\\.includes\\(task\\.status\\)/);
-  assert.match(app, /Awaiting first submission/);
-  assert.match(app, /data-form="override-task"/);
+  assert.ok(app.includes('task.reviewRound > 0 && ["IN_REVIEW", "IN_PROGRESS"].includes(task.status)'));
+  assert.ok(app.includes("Awaiting first submission"));
+  assert.ok(app.includes('data-form="override-task"'));
 });
-
 
 
 test("RLS helper functions are isolated from the public API", () => {
