@@ -720,6 +720,10 @@ window.addEventListener("kormochitro:changed", () => {
 window.addEventListener("storage", () => render());
 window.addEventListener("focus", async () => {
   if (!isCloudMode()) return;
+  // Returning from the native file picker restores window focus. Redrawing the
+  // app here would replace the file input and discard its selected File object.
+  const selectedFileInput = document.querySelector('input[type="file"][data-file-input]');
+  if (selectedFileInput?.files?.length) return;
   try { await refreshConnectedWorkspace(); render(); }
   catch (error) { toast(error.message || "Could not refresh shared data.", "error"); }
 });
