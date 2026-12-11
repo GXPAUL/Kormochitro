@@ -6,6 +6,17 @@ export const TEMPLATE_LABELS = {
   GENERAL: "General"
 };
 
+export const TASK_PRESETS = {
+  SLIDES: { label: "Slide making", taskType: "PRESENTATION", mode: "slides", hint: "Enter the total slide count. Kormochitro splits the slide ranges evenly." },
+  RESEARCH: { label: "Research", taskType: "DOCUMENT", mode: "topics", hint: "List research topics or questions, one per line." },
+  REPORT: { label: "Report writing", taskType: "DOCUMENT", mode: "topics", hint: "List chapters or sections, one per line." },
+  CODING: { label: "Coding / implementation", taskType: "CODE", mode: "topics", hint: "List features or modules, one per line." },
+  DESIGN: { label: "Design & diagrams", taskType: "DESIGN", mode: "topics", hint: "List screens, diagrams, or design components, one per line." },
+  DATA: { label: "Data collection", taskType: "CALCULATION", mode: "topics", hint: "List datasets, categories, or collection areas, one per line." },
+  TESTING: { label: "Testing", taskType: "OTHER", mode: "topics", hint: "List features or scenarios to test, one per line." },
+  CUSTOM: { label: "Custom task", taskType: "OTHER", mode: "topics", hint: "Describe work areas, one per line. Leave blank for numbered parts." }
+};
+
 export const TEMPLATES = {
   POSTER: [
     ["Research and collect data", "Find sources and facts for the topic.", "DOCUMENT", 5, 25],
