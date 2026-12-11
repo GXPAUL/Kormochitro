@@ -205,7 +205,7 @@ test("student submission UI accepts common documents or a web link without a pro
   assert.match(app, /name="file" type="file" data-file-input/);
   assert.doesNotMatch(app, /name="file" type="file" accept=/);
   assert.match(app, /data-file-status/);
-  assert.match(app, /header should say CONNECTED/);
+  assert.match(app, /header says CONNECTED/);
   assert.match(app, /name="webUrl" type="url"/);
   assert.match(app, /name="note" rows="2" maxlength="2000"/);
   assert.match(app, /Submit a revised version/);
