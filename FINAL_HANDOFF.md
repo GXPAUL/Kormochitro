@@ -1,62 +1,60 @@
-# Kormochitro v0.5.1 — Final handoff checklist
+# Kormochitro v0.6.0 — Final connected acceptance
 
 **Live app:** https://gxpaul.github.io/Kormochitro/  
 **Repository:** https://github.com/GXPAUL/Kormochitro
 
-## Already verified
+## Already completed
+- [x] Flexible teamwork migration applied to Supabase as `20261211180022_flexible_teamwork_system`.
+- [x] Private recipient-scoped notifications table and RLS policies created.
+- [x] Handover request table, owner request RPC, team-lead transfer RPC and audit history created.
+- [x] Realtime publication includes notifications.
+- [x] Flexible task RPC accepts an optional owner and stores expected result.
+- [x] Existing private submission bucket and submission version history remain in place.
 
-- [x] v0.5 task-distribution migration applied to the connected Supabase project (recorded as `20261211173857_task_distribution`).
-- [x] `add_team_task_parts` and `reassign_team_task` exist.
-- [x] Both RPCs permit execution by `authenticated` and deny it to `anon` and `PUBLIC`.
-- [x] Submission bucket `task-submissions` is private, has a 20 MiB size limit, and allows the supported PDF/Word/PowerPoint/OpenDocument types.
-- [x] Student-ID/email login Edge Function is active.
-- [x] JavaScript syntax checks, automated tests, and GitHub Pages deployment pass on `main`.
+## Connected acceptance run
 
-## Final connected acceptance run
+Use separate browser profiles for **Teacher**, **Student A** (team lead) and **Student B**.
 
-Use separate browser profiles (or one normal window plus a private window) for **Student A**, **Student B**, and a **Teacher** account. Do not put real passwords or private student data into the repository or screenshots.
+### 1. Team and task board
+- [ ] Teacher creates an assignment; Student A creates a team; Student B joins.
+- [ ] Student A creates two or more different tasks matching the actual course work (not a generated template).
+- [ ] Create one task assigned to Student A and one left unassigned.
+- [ ] Set expected result and deadline; verify both appear on the task board.
+- [ ] Student B and Student A see the same board and current owner.
+- [ ] Assign the previously unassigned task to Student B.
 
-### 1. Assignment and team setup
+### 2. Task progress and handover
+- [ ] Both students see the team completion bar and their own accepted-task progress.
+- [ ] Student A requests a handover for an active task with a reason.
+- [ ] The team lead receives a notification and transfers it to Student B.
+- [ ] Student B sees the new ownership; instructions, status and submission/review history stay attached.
+- [ ] Teacher sees the updated team and task information.
 
-- [ ] Teacher signs in, creates an assignment, and confirms its join code.
-- [ ] Student A looks up the code and creates a team.
-- [ ] Student B looks up the same code and joins that team.
-- [ ] Both students see the same team roster; the teacher can see the team in Monitor.
-- [ ] A student cannot join a second team for the same assignment.
+### 3. Submission and shared resources
+- [ ] Student B submits a supported document or web link.
+- [ ] Student A receives a notification and reviews the submission.
+- [ ] A revision request includes feedback; the student can submit a revised version.
+- [ ] After acceptance, the latest accepted version appears in Resources.
+- [ ] The resource link opens for team members and the teacher; it is not publicly exposed.
+- [ ] Earlier revision rounds remain available in task submission history but are not shown as the accepted resource.
 
-### 2. Task distribution
+### 4. Notifications
+- [ ] Assignment/task ownership notification reaches the affected student.
+- [ ] Handover request reaches the lead; the new owner receives the transfer notification.
+- [ ] Submission creates review notifications for eligible teammates and a notice for the teacher.
+- [ ] Review feedback reaches the submitter.
+- [ ] Acceptance notifies team members and teacher.
+- [ ] Notification unread count updates; opening a notice marks it read; Mark all as read works.
+- [ ] Leave a session open in a second browser and verify an incoming event appears without manual refresh.
 
-- [ ] As Student A (team lead), create a Slide making task for 12 slides with two team members.
-- [ ] Preview shows exactly two parts; the ranges do not overlap and cover slides 1–12.
-- [ ] Change an owner, reshuffle, and cancel once. Confirm no task rows were created by preview/cancel.
-- [ ] Confirm the distribution. Each student sees exactly one assigned part.
-- [ ] Create a Research or Coding task with several scope lines. Confirm all scope lines appear across exactly two parts and each member owns one.
-- [ ] Reassign one Pending or In progress part. Confirm the new owner sees it and the team audit history records the change.
-- [ ] Confirm an In review or Completed task cannot be reassigned.
+### 5. Teacher and access check
+- [ ] Teacher can see team progress, assignments, submissions, reviews and audit history.
+- [ ] Teacher can make a documented accept/return decision only after evidence is submitted.
+- [ ] Existing CSV report still works and has no hour or effort-score columns.
+- [ ] Students cannot read unrelated teams' submissions or notifications.
 
-### 3. Submission and peer review
+## Sign-off
+Sections 1–5 should pass with separate connected accounts before calling the prototype fully accepted. If a check fails, record the account role, screen, action and exact error. Do not reset real production data to hide a failed check.
 
-- [ ] The assigned student submits a supported document (or a web link; file and link may be combined).
-- [ ] The other student can open the submission and leave a review. A change request/rejection includes a comment.
-- [ ] The task moves through the expected review state; after a requested change, the owner can submit a new version.
-- [ ] Prior submissions and feedback remain visible after resubmission.
-- [ ] The teacher can inspect the submission, review history, and audit record.
-
-### 4. Teacher reporting and access
-
-- [ ] Teacher can monitor team/task status and use a teacher decision only with a required note.
-- [ ] Team and individual accepted-task progress updates after a task is accepted.
-- [ ] CSV export contains task/progress/review information but no hour or effort-score columns.
-- [ ] Student A and Student B cannot see unrelated teams or assignments.
-
-### 5. Device check
-
-- [ ] Repeat one document upload on a phone if mobile upload is part of the demonstration.
-
-## Sign-off rule
-
-The project is ready for the final demonstration when sections 1–4 pass with connected accounts. Section 5 is a device-specific confidence check. If a connected check fails, record the exact account role, screen, action, and error message; do not reset production data to hide the failure.
-
-## Explicitly deferred
-
-The prototype does not include a recipient-specific notification center, a shared team resource library, multi-owner tasks, or AI-generated task breakdowns. These are intentionally out of scope for the final demonstration.
+## Explicitly not included
+Email/push notification delivery, AI-generated task breakdowns and multi-owner tasks are outside v0.6.

@@ -10,6 +10,7 @@ const joinCodeMigration = await readFile(new URL("../supabase/migrations/2026120
 const submissionMigration = await readFile(new URL("../supabase/migrations/20261209192943_submission_storage.sql", import.meta.url), "utf8");
 const mobileStorageMigration = await readFile(new URL("../supabase/migrations/20261211162009_mobile_storage_path_policies.sql", import.meta.url), "utf8");
 const taskDistributionMigration = await readFile(new URL("../supabase/migrations/20261211173857_task_distribution.sql", import.meta.url), "utf8");
+const flexibleTeamworkMigration = await readFile(new URL("../supabase/migrations/20261211180022_flexible_teamwork_system.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -83,9 +84,9 @@ test("connected roster import is restricted to the assignment teacher", () => {
   assert.match(rosterMigration, /grant execute on function public\.import_assignment_roster\(uuid, jsonb\) to authenticated/i);
   assert.doesNotMatch(rosterMigration, /insert into auth\.users/i);
   assert.match(app, /id: "students", label: "Student records", render: renderTeacherStudents/);
-  assert.match(app, /id: "presentation", label: "Contribution", render: renderPresentation/);
-  assert.match(app, /\["Assignments", "Monitor", "Reports"\]/);
-  assert.match(app, /\["My Work", "My Team"\]/);
+  assert.match(app, /id: "presentation", label: "Progress", render: renderPresentation/);
+  assert.match(app, /\["Assignments", "Monitor", "Reports", "Resources", "Notifications"\]/);
+  assert.match(app, /\["My Work", "My Team", "Resources", "Notifications"\]/);
   assert.match(app, /view-student-record/);
   assert.doesNotMatch(app, /CSV roster import is still demo-only/);
 });
@@ -240,18 +241,6 @@ test("submission UI explains that selecting a file attaches it until submit is p
 });
 
 
-test("task distribution is an atomic one-part-per-member operation with authenticated-only access", () => {
-  assert.match(taskDistributionMigration, /create or replace function public\.add_team_task_parts\(p_team_id uuid, p_tasks jsonb\)/i);
-  assert.match(taskDistributionMigration, /if auth\.uid\(\) is null/i);
-  assert.match(taskDistributionMigration, /jsonb_array_length\(p_tasks\) <> v_members/i);
-  assert.match(taskDistributionMigration, /count\(distinct x\.assignee_id\)/i);
-  assert.match(taskDistributionMigration, /TASKS_DISTRIBUTED/i);
-  assert.match(taskDistributionMigration, /revoke all on function public\.add_team_task_parts\(uuid,jsonb\) from public, anon/i);
-  assert.match(taskDistributionMigration, /grant execute on function public\.add_team_task_parts\(uuid,jsonb\) to authenticated/i);
-  assert.match(cloud, /export async function createCloudTaskParts[\s\S]*rpc\("add_team_task_parts"/);
-  assert.match(app, /await createCloudTaskParts\(project\.id, preview\.tasks\)/);
-});
-
 test("task reassignment keeps its team-lead and active-task boundaries and audit trail", () => {
   const start = taskDistributionMigration.indexOf("create or replace function public.reassign_team_task(");
   const body = taskDistributionMigration.slice(start);
@@ -267,4 +256,64 @@ test("task reassignment keeps its team-lead and active-task boundaries and audit
   assert.match(body, /grant execute on function public\.reassign_team_task\(uuid,uuid,text\) to authenticated/i);
   assert.match(cloud, /export async function reassignCloudTask[\s\S]*rpc\("reassign_team_task"/);
   assert.match(app, /await reassignCloudTask\(task\.id, newOwner, reason\)/);
+});
+
+
+test("flexible task creation supports course-specific work, optional owners and expected outcomes", () => {
+  assert.match(flexibleTeamworkMigration, /add column if not exists expected_result text/i);
+  assert.match(flexibleTeamworkMigration, /create or replace function public\.create_flexible_team_task\(p_team_id uuid, p_task jsonb\)/i);
+  assert.match(flexibleTeamworkMigration, /Only the team lead can create team tasks/i);
+  assert.match(flexibleTeamworkMigration, /v_assignee := nullif\(p_task->>'assignee_id',''\)::uuid/i);
+  assert.match(flexibleTeamworkMigration, /case when v_assignee is null then 'Unassigned by team lead'/i);
+  assert.match(flexibleTeamworkMigration, /grant execute on function public\.create_flexible_team_task\(uuid,jsonb\) to authenticated/i);
+  assert.match(cloud, /export async function createCloudFlexibleTask[\s\S]*rpc\("create_flexible_team_task"/);
+  assert.match(app, /data-form="create-team-task"/);
+  assert.match(app, /expectedResult/);
+  assert.match(app, /Leave unassigned/);
+  assert.doesNotMatch(app, /createCloudTaskParts|buildTaskParts|TASK_PRESETS/);
+});
+
+test("handover requests are owner-initiated and only team leads can transfer active work", () => {
+  const requestStart = flexibleTeamworkMigration.indexOf("create or replace function public.request_task_handover(");
+  const resolveStart = flexibleTeamworkMigration.indexOf("create or replace function public.resolve_task_handover(");
+  const requestBody = flexibleTeamworkMigration.slice(requestStart, resolveStart);
+  const resolveBody = flexibleTeamworkMigration.slice(resolveStart);
+  assert.notEqual(requestStart, -1);
+  assert.notEqual(resolveStart, -1);
+  assert.match(requestBody, /v_task\.assignee_id is distinct from auth\.uid\(\)/i);
+  assert.match(requestBody, /v_task\.status not in \('PENDING','IN_PROGRESS'\)/i);
+  assert.match(requestBody, /HANDOVER_REQUESTED/i);
+  assert.match(resolveBody, /tm\.created_by=auth\.uid\(\)/i);
+  assert.match(resolveBody, /m\.team_id=v_task\.team_id and m\.user_id=p_new_assignee_id/i);
+  const taskUpdate = resolveBody.slice(resolveBody.indexOf("update public.tasks"), resolveBody.indexOf("update public.task_handover_requests"));
+  assert.match(taskUpdate, /set assignee_id=p_new_assignee_id,[\s\S]*assign_reason=/i);
+  assert.doesNotMatch(taskUpdate, /status\s*=|evidence\s*=|review_round\s*=/i);
+  assert.match(resolveBody, /HANDOVER_RESOLVED/i);
+  assert.match(cloud, /export async function requestCloudHandover/);
+  assert.match(cloud, /export async function resolveCloudHandover/);
+  assert.match(app, /data-form="request-handover"/);
+  assert.match(app, /data-form="resolve-handover"/);
+});
+
+test("notifications are persistent, recipient-scoped, event-driven and realtime-enabled", () => {
+  assert.match(flexibleTeamworkMigration, /create table if not exists public\.notifications/i);
+  assert.match(flexibleTeamworkMigration, /notifications_select_own[\s\S]*recipient_id = \(select auth\.uid\(\)\)/i);
+  assert.match(flexibleTeamworkMigration, /notifications_update_own[\s\S]*recipient_id = \(select auth\.uid\(\)\)/i);
+  assert.match(flexibleTeamworkMigration, /notify_task_events/);
+  assert.match(flexibleTeamworkMigration, /notify_review_events/);
+  assert.match(flexibleTeamworkMigration, /notify_handover_request/);
+  assert.match(flexibleTeamworkMigration, /alter publication supabase_realtime add table public\.notifications/i);
+  assert.match(cloud, /from\("notifications"\)\.select/);
+  assert.match(cloud, /markCloudNotificationRead/);
+  assert.match(app, /function renderNotifications/);
+  assert.match(app, /function syncNotificationSubscription/);
+  assert.match(app, /postgres_changes/);
+});
+
+test("accepted task submissions are surfaced as shared team resources", () => {
+  assert.match(app, /function renderResources/);
+  assert.match(app, /task\.status === "COMPLETED"/);
+  assert.match(app, /entry\.round === task\.reviewRound/);
+  assert.match(app, /Team resources/);
+  assert.match(app, /Resources/);
 });

@@ -53,6 +53,7 @@ function mapTask(row) {
     title: row.title,
     description: row.description || "",
     taskType: row.task_type,
+    expectedResult: row.expected_result || "",
     effortPoints: row.effort_points,
     deadline: row.deadline,
     assigneeId: row.assignee_id,
@@ -68,7 +69,7 @@ function mapTask(row) {
 }
 
 export async function loadCloudWorkspace(authUser) {
-  const [profile, profiles, assignments, teams, members, tasks, progress, submissions, reviews, audit] = await Promise.all([
+  const [profile, profiles, assignments, teams, members, tasks, progress, submissions, reviews, audit, notifications, handoverRequests] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", authUser.id).single(),
     supabase.from("profiles").select("*"),
     supabase.from("assignments").select("*"),
@@ -78,7 +79,9 @@ export async function loadCloudWorkspace(authUser) {
     supabase.from("progress_updates").select("*"),
     supabase.from("task_submissions").select("*").order("created_at", { ascending: true }),
     supabase.from("reviews").select("*"),
-    supabase.from("audit_log").select("*")
+    supabase.from("audit_log").select("*"),
+    supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
+    supabase.from("task_handover_requests").select("*").order("created_at", { ascending: false })
   ]);
 
   const profileRow = unwrap(profile);
@@ -139,6 +142,16 @@ export async function loadCloudWorkspace(authUser) {
       action: row.action,
       note: row.note || "",
       createdAt: row.created_at
+    })),
+    notifications: (unwrap(notifications) || []).map(row => ({
+      id: row.id, recipientId: row.recipient_id, teamId: row.team_id, taskId: row.task_id,
+      title: row.title, body: row.body || "", targetPage: row.target_page || "My Work",
+      readAt: row.read_at, createdAt: row.created_at
+    })),
+    handoverRequests: (unwrap(handoverRequests) || []).map(row => ({
+      id: row.id, taskId: row.task_id, requestedBy: row.requested_by, reason: row.reason,
+      status: row.status, resolvedBy: row.resolved_by, resolvedTo: row.resolved_to,
+      resolutionNote: row.resolution_note || "", resolvedAt: row.resolved_at, createdAt: row.created_at
     })),
     connected: true,
     profile: mapProfile(profileRow)
@@ -316,6 +329,48 @@ export async function reassignCloudTask(taskId, newAssigneeId, reason) {
     p_new_assignee_id: newAssigneeId,
     p_reason: reason || "Team lead reassigned the task."
   }));
+}
+
+export async function createCloudFlexibleTask(teamId, task) {
+  return unwrap(await supabase.rpc("create_flexible_team_task", {
+    p_team_id: teamId,
+    p_task: {
+      title: String(task.title || "").trim(),
+      description: String(task.description || "").trim(),
+      expected_result: String(task.expectedResult || "").trim(),
+      task_type: task.taskType || "OTHER",
+      deadline: task.deadline,
+      assignee_id: task.assigneeId || null
+    }
+  }));
+}
+
+export async function requestCloudHandover(taskId, reason) {
+  return unwrap(await supabase.rpc("request_task_handover", {
+    p_task_id: taskId,
+    p_reason: String(reason || "").trim()
+  }));
+}
+
+export async function resolveCloudHandover(requestId, newAssigneeId, note) {
+  return unwrap(await supabase.rpc("resolve_task_handover", {
+    p_request_id: requestId,
+    p_new_assignee_id: newAssigneeId,
+    p_resolution_note: String(note || "").trim()
+  }));
+}
+
+export async function markCloudNotificationRead(notificationId) {
+  return unwrap(await supabase.from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("id", notificationId));
+}
+
+export async function markAllCloudNotificationsRead(userId) {
+  return unwrap(await supabase.from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("recipient_id", userId)
+    .is("read_at", null));
 }
 
 export async function logCloudProgress(taskId, hours, note) {

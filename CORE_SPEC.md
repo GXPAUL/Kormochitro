@@ -1,99 +1,93 @@
-# Kormochitro Core Specification v2
+# Kormochitro Core Specification v3
 
-**Release:** v0.5.1 — Final handoff
+**Release:** v0.6.0 — Decluttered core + flexible teamwork
 
 ## Product purpose
 
-Kormochitro is a lightweight workspace that helps student teams turn a course assignment into clear pieces of work, share responsibility, track accepted progress, and give teachers an evidence-backed view.
+Kormochitro helps student teams organise course-specific work, make ownership visible, submit evidence, review one another's work and give teachers a clear view of project progress.
 
-It is not a time tracker, automatic grading engine, or full project-management suite.
+It is not a time tracker, contribution-scoring system or automatic course-planning engine.
 
-## Core student workflow
+## Core workflow
 
-1. A teacher creates an assignment with a course, brief, and deadline.
+1. A teacher creates an assignment brief with course, instructions and deadline.
 2. Students create or join a team.
-3. The team lead adds a task relevant to that assignment.
-4. The lead chooses an editable starting preset: Slide making, Research, Report writing, Coding / implementation, Design & diagrams, Data collection, Testing, or Custom.
-5. Kormochitro creates exactly one task part for every current team member.
-6. The leader reviews the suggested allocation, reshuffles or edits owners, and confirms it.
-7. Each member works on their assigned part and submits a document, web link, or both.
-8. Teammates review the evidence. Accepted work contributes to individual and team progress.
-9. Teachers can monitor ownership, deadlines, progress, submissions, reviews, and audit history.
+3. The team lead and members discuss what the assignment actually requires.
+4. The lead creates as many tasks as needed. Each task has a title, optional instructions, an expected result, a deadline, a category and an optional owner.
+5. Work can remain unassigned until the team decides who will take it.
+6. Members complete work and submit a file, web link or both.
+7. Teammates review evidence. A teacher can inspect submissions and make a documented decision.
+8. Accepted submissions become available in the team's Resources page.
+9. Students and teachers see completion through simple individual and team progress bars.
 
-## Task breakdown rules
+## Task planning principles
 
-- **Slide making:** the leader enters the total number of slides. The system splits the slide range into non-overlapping, near-equal ranges, one per team member.
-- **Research, report, coding, design, data, testing, and custom:** the leader may enter topics, chapters, features, modules, components, or other work areas. These lines are grouped across one part per team member. With no scope list, the system creates numbered parts.
-- Task titles, instructions, type, and deadline are editable starting points, not rigid course templates.
-- Every generated part is a normal task with its own owner, deadline, status, submission, and review history.
+- There is no fixed task split and no assumption that every course or presentation is structured the same way.
+- The team decides how many tasks are needed and how they should be divided.
+- One accountable owner is supported per task. Other members can collaborate informally; multiple task owners are not required for the prototype.
+- Tasks can be created without an owner and assigned later.
+- Categories help organise the task board but do not determine who gets a task.
+- Expected results make “finished” clearer without introducing points or scoring.
+- The lead can reassign Pending or In progress tasks. Reassignment preserves the task's identity, status, evidence and review history.
 
-## Workload-aware allocation
+## Handover and help
 
-- The system checks each member's number of unfinished tasks in that team.
-- Members with fewer unfinished tasks are considered first.
-- Task parts are shuffled, and equal-workload ties are randomized.
-- The team lead can preview, reshuffle, and change the owner of each part.
-- Confirmation is blocked unless every current team member appears exactly once.
+- The current owner can request a handover for a Pending or In progress task and must provide a reason.
+- The team lead receives a notification and chooses another current member.
+- The transfer is recorded in the audit trail.
+- Task instructions, expected result, submissions, reviews and status remain attached.
+- A task cannot be handed over while it is in review or after acceptance.
 
-This is a lightweight workload check. Task counts cannot prove equal difficulty. The leader and team should use the preview to check whether topic-specific parts are reasonably balanced.
+## Progress
 
-## Reassignment
+- Team completion is accepted tasks divided by all tasks on that team's board.
+- Individual completion is accepted tasks divided by tasks assigned to that student.
+- Dashboards use progress bars and simple counts.
+- These measures describe tracked task completion only. They do not claim to measure difficulty, hours worked or the value of someone's contribution.
+- Tasks left unassigned appear on the team board and count toward the team's total, but not a member's individual assigned-work progress.
 
-- Only the team lead can reassign work.
-- Pending or In progress tasks can be moved to another current team member.
-- Reassignment records a reason in the audit trail.
-- The task identity, status, submitted evidence, and review history are preserved.
-- In-review and accepted tasks are protected from reassignment so an active review is not silently reassigned to a different author.
+## Notifications
 
-## Progress visualization
+- Notifications are stored per recipient and can be marked read individually or all at once.
+- Task assignment and reassignment notify the affected owners.
+- New submissions notify teammates who can review and the assignment teacher.
+- Review decisions notify the submitting student.
+- Handover requests notify the team lead.
+- Accepted tasks notify team members and the teacher.
+- Realtime inserts refresh the notification centre while the app is open.
+- Email and push notifications are not included in this release.
 
-- Team completion is based on accepted tasks divided by all team tasks.
-- Individual completion is based on accepted tasks divided by that member's assigned tasks.
-- Dashboards show status counts and simple progress bars.
-- Assignment alone is not presented as proof of a person's contribution.
+## Shared resources
 
-## Removed from the user interface
+- The Resources page is derived from accepted tasks and their latest submission round.
+- It links to the already stored private file or external URL.
+- The file is not copied or made public.
+- Team members and the relevant teacher can view the resources already available to them under existing submission access rules.
+- Earlier rejected/revision rounds remain in task history but are not presented as the accepted resource.
 
-- Hour entry and hour totals.
-- Effort-point values, effort shares, and effort-based contribution scores.
-- Skill-bonus-based task allocation.
-- CSV columns derived from logged hours or effort points.
+## Removed from active workflow
 
-Legacy database columns, old progress records, and compatibility functions remain untouched for existing records. New screens and task distribution do not depend on them.
+- Hour logging and hour totals.
+- Effort points, contribution scores and effort shares.
+- Skill-bonus-based allocation.
+- Automatic one-part-per-member task generation.
+- Automatic ranking or equal-workload claims.
 
-## Deferred after v0.5
+Legacy fields and historical rows are retained for compatibility; they do not drive v0.6 functionality.
 
-- A recipient-specific student/teacher notification center with unread state and deep links.
-- A team resource library for accepted files and shared links.
-- Multi-owner tasks and task splitting after an assignment has already been confirmed.
-- Automatic/AI-generated task breakdowns.
+## v0.6 acceptance checks
 
-These should be designed after the core task lifecycle has been tested, not represented by placeholder controls.
+1. A team lead can create multiple tasks for a course without following a preset or fixed task count.
+2. Tasks can be assigned immediately or left unassigned.
+3. Each task shows its instructions, expected result, owner, deadline and status.
+4. Task creation validates team-lead authority, current-member ownership and assignment deadline.
+5. A current owner can request a handover for active work with a reason.
+6. The team lead can transfer that work to a different current member.
+7. Handover preserves task status, evidence and review history and records an audit event.
+8. Progress bars update after accepted tasks and show team and individual completion.
+9. Notifications are recipient-scoped, persistent, markable as read and live-updating.
+10. Submission, review, handover, assignment and acceptance events notify the appropriate students/teacher.
+11. Latest accepted submission versions appear in Resources without copying files or weakening Storage privacy.
+12. Existing authentication, RLS, private uploads, peer reviews, teacher decisions and reports remain functional.
 
-## v0.5 acceptance checks
-
-1. A team lead can create a task using each preset.
-2. Slide ranges are balanced, complete, and non-overlapping.
-3. Scope lines are preserved and grouped across the team.
-4. Exactly one part is generated for every current member.
-5. Workload counts affect who receives which part, with randomized ties.
-6. Preview reshuffling and owner edits do not create database rows.
-7. Confirmation creates all task parts atomically in Supabase.
-8. A lead can reassign Pending/In progress work and the audit record is retained.
-9. Reassignment preserves task identity, status, evidence, and review history.
-10. Student and team progress bars update after acceptance.
-11. Hours and effort scores are absent from student/teacher screens and CSV exports.
-12. Existing auth, RLS, private uploads, versioned submissions, peer reviews, and teacher decisions still work with separate connected accounts.
-
-A passing unit suite does not replace a connected multi-account acceptance test.
-
-
-## v0.5.1 release state
-
-- The task-distribution migration is applied to the connected Supabase project as version `20261211173857`.
-- Both task-distribution RPCs are present. `authenticated` can execute them; `anon` and `PUBLIC` cannot.
-- The submission bucket is private with a 20 MiB limit and the supported document/presentation MIME allowlist.
-- GitHub Pages and CI workflows pass on the current `main` release.
-- The remaining release gate is a manual connected test with separate student and teacher accounts. The exact steps and pass conditions are in `FINAL_HANDOFF.md`.
-
-Do not mark the project as fully accepted until that connected test has been completed. This release is the capstone prototype handoff, not a claim of readiness for unrestricted public launch.
+Automated tests do not replace a connected multi-account acceptance run.

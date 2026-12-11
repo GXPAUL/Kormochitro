@@ -1,19 +1,19 @@
-import { TASK_TYPES, TASK_PRESETS, TEMPLATE_LABELS } from "./data.js";
+import { TASK_TYPES, TEMPLATE_LABELS } from "./data.js";
 import { parseRosterCsv } from "./roster.js";
 import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
 import { supabase } from "./supabase-client.js";
-import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, createCloudTaskParts, reassignCloudTask } from "./cloud.js";
+import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, reassignCloudTask, createCloudFlexibleTask, requestCloudHandover, resolveCloudHandover, markCloudNotificationRead, markAllCloudNotificationsRead } from "./cloud.js";
 import {
   todayISO, nowISO, addDays, fmtDate, fmtDateTime, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
   joinTeam, submitTask,
   reviewQueue, castVote, teacherDecision, attentionItems, portfolioForUser, teamCompletion,
-  tasksForProject, assignmentForProject, membersForProject, projectForTask, taskVotes, memberTaskLoad, buildTaskParts, reassignTask,
+  tasksForProject, assignmentForProject, membersForProject, projectForTask, taskVotes, memberTaskLoad, reassignTask,
   reportRows
 } from "./engine.js";
 
 const app = document.querySelector("#app");
-const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", monitorView: "attention", taskPreview: null, toastTimer: null };
+const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", monitorView: "attention", toastTimer: null };
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
@@ -72,9 +72,42 @@ function selectedProject(s, user) {
   return projects.find(p => p.id === ui.selectedTeamId) || projects[0] || null;
 }
 
+
+let notificationChannel = null;
+let notificationChannelUserId = null;
+
+function syncNotificationSubscription(user) {
+  if (!isCloudMode() || !user) {
+    if (notificationChannel) supabase.removeChannel(notificationChannel);
+    notificationChannel = null;
+    notificationChannelUserId = null;
+    return;
+  }
+  if (notificationChannelUserId === user.id) return;
+  if (notificationChannel) supabase.removeChannel(notificationChannel);
+  notificationChannelUserId = user.id;
+  notificationChannel = supabase.channel("kormochitro-notifications-" + user.id)
+    .on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "notifications",
+      filter: "recipient_id=eq." + user.id
+    }, async () => {
+      try {
+        await refreshConnectedWorkspace();
+        render();
+        toast("You have a new notification.", "info");
+      } catch (error) {
+        console.warn("Notification refresh failed:", error);
+      }
+    })
+    .subscribe();
+}
+
 function render() {
   const s = loadState();
   const user = currentUser();
+  syncNotificationSubscription(user);
   if (!user) { app.innerHTML = renderAuth(s); return; }
   if (user.role === "TEACHER") {
     const monitorRoutes = { Attention: "attention", Teams: "teams", Students: "students", Presentation: "presentation" };
@@ -86,8 +119,8 @@ function render() {
     ui.page = "My Team";
   }
   const pages = user.role === "TEACHER"
-    ? ["Assignments", "Monitor", "Reports"]
-    : ["My Work", "My Team"];
+    ? ["Assignments", "Monitor", "Reports", "Resources", "Notifications"]
+    : ["My Work", "My Team", "Resources", "Notifications"];
   const internalPages = user.role === "TEACHER"
     ? []
     : ["Tasks", "Progress", "Reviews", "Portfolio"];
@@ -98,8 +131,8 @@ function render() {
       <aside class="sidebar">
         <div class="brand-lockup"><div class="brand-mark">K</div><div><div class="brand-name">kormochitro</div><div class="brand-tag">TEAMWORK, MADE VISIBLE</div></div></div>
         <div class="workspace-label">WORKSPACE</div>
-        <nav class="side-nav">${pages.map((p, i) => `<button class="nav-item ${activePage === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${p === "My Work" && user.role === "STUDENT" && reviewQueue(s, user).length ? `<span class="nav-count">${reviewQueue(s, user).length}</span>` : ""}</button>`).join("")}</nav>
-        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "MVP 0.3" : "DEMO 0.1"}</div></div>
+        <nav class="side-nav">${pages.map(p => { const count = p === "Notifications" ? (s.notifications || []).filter(item => !item.readAt).length : (p === "My Work" && user.role === "STUDENT" ? reviewQueue(s, user).length : 0); return `<button class="nav-item ${activePage === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${count ? `<span class="nav-count">${count}</span>` : ""}</button>`; }).join("")}</nav>
+        <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "CORE 0.6" : "DEMO"}</div></div>
       </aside>
       <main class="main-area">
         <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>${esc(ui.page)}</b></div><div class="topbar-right"><span class="demo-chip">${isCloudMode() ? "CONNECTED" : "DEMO DATA"}</span><div class="top-user"><div class="avatar">${initials(user.name)}</div><div class="top-user-info"><b>${esc(user.name)}</b><small>${user.role === "TEACHER" ? "Teacher" : "Student"} · ${esc(user.loginId)}</small></div></div><button class="icon-button" title="Switch account" data-action="logout">⇄</button></div></header>
@@ -113,7 +146,7 @@ function render() {
 }
 
 function navIcon(page) {
-  return ({ "My Work": "▦", "My Team": "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Monitor: "◎", Reports: "⇩" })[page] || "·";
+  return ({ "My Work": "▦", "My Team": "♧", Tasks: "☷", Progress: "↗", Reviews: "✓", Portfolio: "▤", Assignments: "▣", Monitor: "◎", Reports: "⇩", Resources: "▤", Notifications: "♧" })[page] || "·";
 }
 
 function renderAuth(s) {
@@ -132,7 +165,7 @@ function renderAuth(s) {
       ? `<form data-form="login" class="stack-form"><label>Demo account<select name="userId" required>${demoUsers.map(u => `<option value="${esc(u.id)}">${esc(u.name)} — ${u.role === "TEACHER" ? "Teacher" : "Student"} (${esc(u.loginId)})</option>`).join("")}</select></label><button class="primary-btn full-btn" type="submit">Enter demo workspace <span>→</span></button></form><button class="text-btn full-btn" data-action="auth-login">Back to connected sign in</button>`
       : `<form data-form="cloud-login" class="stack-form"><label>Student ID or email<input name="loginId" required autocomplete="username" placeholder="e.g. 2026123 or you@example.com"></label><label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Your password"></label><button class="primary-btn full-btn" type="submit">Sign in <span>→</span></button></form><div class="auth-divider"><span>NEW TO KORMOCHITRO?</span></div><button class="outline-btn full-btn" data-action="auth-register">Create a student account</button><button class="text-btn full-btn" data-action="auth-demo">Explore the local demo</button>`;
 
-  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, contribution and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Fair task distribution, automatically.</small></div><div><span>02</span><b>Show the work</b><small>Progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>A portfolio built from accepted work.</small></div></div></div><div class="auth-foot">KORMOCHITRO · CONNECTED MVP</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">${demoView ? "DEMO ENVIRONMENT" : "WELCOME TO KORMOCHITRO"}</span><h2>${title}</h2><p class="muted">${description}</p>${ui.authError ? `<div class="auth-warning"><b>Connected setup needs attention</b><span>${esc(ui.authError)}</span></div>` : ""}${form}<div class="auth-warning"><b>${registerView ? "Student accounts only" : demoView ? "Demo data only" : "Account security"}</b><span>${registerView ? "Do not register as a teacher. Ask the project administrator to approve teacher access." : demoView ? "This is fictional sample data stored in this browser only." : "Your password is sent to Supabase Auth over HTTPS and is never stored by Kormochitro."}</span></div></div></div></div>`;
+  return `<div class="auth-screen"><div class="auth-left"><div class="auth-brand"><div class="brand-mark">K</div><div class="brand-name">kormochitro</div></div><div class="auth-copy"><span class="eyebrow">A BETTER WAY TO BUILD TOGETHER</span><h1>Good work deserves<br><em>to be visible.</em></h1><p>One connected workspace for assignments, teams, task ownership and feedback.</p><div class="auth-feature-list"><div><span>01</span><b>Plan together</b><small>Create tasks around the real work, then assign owners.</small></div><div><span>02</span><b>Show the work</b><small>Project progress, evidence and peer review.</small></div><div><span>03</span><b>Make it count</b><small>Accepted work becomes a shared team resource.</small></div></div></div><div class="auth-foot">KORMOCHITRO · CONNECTED MVP</div></div><div class="auth-right"><div class="auth-panel"><span class="eyebrow">${demoView ? "DEMO ENVIRONMENT" : "WELCOME TO KORMOCHITRO"}</span><h2>${title}</h2><p class="muted">${description}</p>${ui.authError ? `<div class="auth-warning"><b>Connected setup needs attention</b><span>${esc(ui.authError)}</span></div>` : ""}${form}<div class="auth-warning"><b>${registerView ? "Student accounts only" : demoView ? "Demo data only" : "Account security"}</b><span>${registerView ? "Do not register as a teacher. Ask the project administrator to approve teacher access." : demoView ? "This is fictional sample data stored in this browser only." : "Your password is sent to Supabase Auth over HTTPS and is never stored by Kormochitro."}</span></div></div></div></div>`;
 }
 
 function renderStartupBanner(s, user) {
@@ -145,7 +178,34 @@ function renderStartupBanner(s, user) {
 function pageHeading(eyebrow, title, subtitle, actions = "") {
   return `<div class="page-heading"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${actions ? `<div class="heading-actions">${actions}</div>` : ""}</div>`;
 }
+
+function renderResources(s, user) {
+  const projects = user.role === "TEACHER"
+    ? s.projects.filter(project => teacherAssignments(s, user).some(assignment => assignment.id === project.assignmentId))
+    : userProjects(s, user);
+  const projectMap = new Map(projects.map(project => [project.id, project]));
+  const acceptedTasks = s.tasks.filter(task => task.status === "COMPLETED" && projectMap.has(task.projectId));
+  const resources = acceptedTasks.flatMap(task =>
+    (s.submissions || []).filter(entry => entry.taskId === task.id && entry.round === task.reviewRound).map(entry => ({ task, entry, project: projectMap.get(task.projectId) }))
+  ).sort((a, b) => String(b.entry.createdAt).localeCompare(String(a.entry.createdAt)));
+  const content = resources.length
+    ? '<div class="resource-list">' + resources.map(({task,entry,project}) => '<section class="panel resource-card"><div class="resource-meta"><span>' + esc(project.name) + '</span>' + badge('Accepted', 'success') + '</div><h3>' + esc(task.title) + '</h3><p>Contributed by ' + esc(fullName(s, entry.submittedBy)) + ' · Accepted work · ' + fmtDate(entry.createdAt) + '</p>' + renderSubmissionEntry(s, entry) + '</section>').join("") + '</div>'
+    : empty("No accepted resources yet", "When a team's submission is accepted, its file or link automatically appears here.");
+  return pageHeading("SHARED KNOWLEDGE", "Team resources", "Accepted files and links are collected here automatically. No duplicate uploads.") + content;
+}
+
+function renderNotifications(s, user) {
+  const notifications = (s.notifications || []).slice().sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const unread = notifications.filter(item => !item.readAt).length;
+  const content = notifications.length
+    ? '<div class="notification-list">' + notifications.map(item => '<button class="notification-row ' + (item.readAt ? '' : 'unread') + '" data-action="open-notification" data-id="' + item.id + '" data-page="' + esc(item.targetPage || (user.role === "TEACHER" ? "Monitor" : "My Work")) + '" data-task="' + esc(item.taskId || '') + '" data-team="' + esc(item.teamId || '') + '"><span class="notification-dot"></span><span class="notification-copy"><b>' + esc(item.title) + '</b><small>' + fmtDateTime(item.createdAt) + '</small><span>' + esc(item.body) + '</span></span><span class="row-arrow">→</span></button>').join("") + '</div>'
+    : empty("You're all caught up", "Task assignments, handovers, submissions and review updates will appear here.");
+  return pageHeading("WORKSPACE INBOX", "Notifications", "Updates for your work, team and class.", unread ? '<button class="outline-btn" data-action="mark-all-notifications-read">Mark all as read</button>' + badge(unread + ' unread', 'warning') : badge("All caught up", "success")) + content;
+}
+
 function renderPage(s, user) {
+  if (ui.page === "Resources") return renderResources(s, user);
+  if (ui.page === "Notifications") return renderNotifications(s, user);
   if (user.role === "TEACHER") {
     return ({ Assignments: renderAssignments, Monitor: renderMonitor, Reports: renderReports })[ui.page](s, user);
   }
@@ -169,7 +229,7 @@ function renderMonitor(s, user) {
     { id: "attention", label: "Attention", render: renderAttention },
     { id: "teams", label: "Teams", render: renderTeacherTeams },
     { id: "students", label: "Student records", render: renderTeacherStudents },
-    { id: "presentation", label: "Contribution", render: renderPresentation }
+    { id: "presentation", label: "Progress", render: renderPresentation }
   ];
   const active = views.find(view => view.id === ui.monitorView) || views[0];
   return `<div class="filter-tabs monitor-tabs">${views.map(view => `<button type="button" data-action="monitor-view" data-view="${view.id}" class="${active.id === view.id ? "active" : ""}">${view.label}</button>`).join("")}</div>${active.render(s, user)}`;
@@ -199,8 +259,8 @@ function renderTeacherTeamDetail(s, project, teacher) {
     const decision = task.status === "COMPLETED" ? "—" : task.reviewRound > 0 && ["IN_REVIEW", "IN_PROGRESS"].includes(task.status)
       ? '<div class="override-cell"><form data-form="override-task"><input type="hidden" name="taskId" value="' + task.id + '"><input name="note" placeholder="Reason required" required><div><button name="decision" value="ACCEPT" class="mini-btn accept" type="submit">Accept</button><button name="decision" value="RETURN" class="mini-btn return" type="submit">Return</button></div></form></div>'
       : '<span class="muted tiny">Awaiting first submission</span>';
-    return '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType) + '</small></td><td>' + esc(fullName(s, task.assigneeId)) + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td><td>' + evidence + '</td><td>' + (votes.length ? votes.map(vote => '<div class="vote-line"><b>' + esc(shortName(s, vote.reviewerId)) + '</b>: ' + esc(vote.decision.replaceAll("_", " ")) + '<small>Round ' + vote.round + ' · ' + fmtDateTime(vote.createdAt) + '</small><small>' + esc(vote.comment || (vote.decision === "ACCEPT" ? "Accepted without comment." : "—")) + '</small></div>').join("") : '<span class="muted tiny">No votes</span>') + '</td><td>' + decision + '</td></tr>';
-  }).join("") : '<tr><td colspan="7">No tasks have been distributed to this team yet.</td></tr>';
+    return '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType) + ' · ' + esc(task.description || "No instructions") + (task.expectedResult ? ' · Expected: ' + esc(task.expectedResult) : '') + '</small></td><td>' + esc(task.assigneeId ? fullName(s, task.assigneeId) : "Unassigned") + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td><td>' + evidence + '</td><td>' + (votes.length ? votes.map(vote => '<div class="vote-line"><b>' + esc(shortName(s, vote.reviewerId)) + '</b>: ' + esc(vote.decision.replaceAll("_", " ")) + '<small>Round ' + vote.round + ' · ' + fmtDateTime(vote.createdAt) + '</small><small>' + esc(vote.comment || (vote.decision === "ACCEPT" ? "Accepted without comment." : "—")) + '</small></div>').join("") : '<span class="muted tiny">No votes</span>') + '</td><td>' + decision + '</td></tr>';
+  }).join("") : '<tr><td colspan="7">No tasks have been added to this team board board yet.</td></tr>';
   const audit = s.audit.filter(entry => entry.projectId === project.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
   const completion = teamCompletion(s, project);
   return '<section class="panel team-detail-panel"><div class="panel-title-row"><div><div class="eyebrow">TEAM INSPECTION</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · Created by ' + esc(fullName(s, project.createdBy)) + '</p></div>' + badge(completion + '% complete', "success") + '</div><div class="member-chips">' + members.map(member => '<span class="member-chip"><span class="avatar tiny-avatar">' + initials(member.name) + '</span><span><b>' + esc(member.name) + '</b><small>' + (member.id === project.createdBy ? "Team lead" : "Member") + '</small></span><button class="text-btn small" type="button" data-action="view-student-record" data-id="' + member.id + '" data-assignment-id="' + project.assignmentId + '">View record</button></span>').join("") + '</div><div class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">ACCEPTED TASKS</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(task => task.status === "COMPLETED").length + ' / ' + tasks.length + '</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div></div><div class="table-wrap"><table class="data-table wide-table"><thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Evidence</th><th>Peer votes</th><th>Teacher decision</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="audit-section"><div class="section-heading"><div><h3>Audit trail</h3><p>Assignments, reassignment, submissions and teacher decisions.</p></div></div>' + (audit.length ? audit.map(entry => '<div class="audit-row"><span class="audit-mark">↳</span><div><b>' + esc(entry.action.replaceAll("_", " ")) + '</b><small>' + esc(fullName(s, entry.actorId)) + ' · ' + fmtDateTime(entry.createdAt) + '</small><p>' + esc(entry.note || "—") + '</p></div></div>').join("") : '<span class="muted">No recorded activity yet.</span>') + '</div></section>';
@@ -236,7 +296,7 @@ function renderPresentation(s, user) {
   const projects = current ? s.projects.filter(project => project.assignmentId === current.id) : [];
   const project = projects.find(item => item.id === ui.selectedTeamId) || projects[0];
   const assignmentSelect = '<select class="compact-select" data-change="assignment-select">' + assignments.map(item => '<option value="' + item.id + '" ' + (item.id === current?.id ? "selected" : "") + '>' + esc(item.title) + '</option>').join("") + '</select>';
-  if (!projects.length) return pageHeading("TEACHER WORKSPACE", "Contribution", "A clear view of team and individual completion.", assignmentSelect) + empty("No team data yet", "Teams appear after students join an assignment.");
+  if (!projects.length) return pageHeading("TEACHER WORKSPACE", "Progress", "A clear view of team and individual completion.", assignmentSelect) + empty("No team data yet", "Teams appear after students join an assignment.");
   if (!project) return pageHeading("TEACHER WORKSPACE", "Contribution", "A clear view of team and individual completion.", assignmentSelect);
   const tasks = tasksForProject(s, project.id);
   const members = membersForProject(s, project);
@@ -248,7 +308,7 @@ function renderPresentation(s, user) {
     return '<tr><td><b>' + esc(member.name) + '</b><small>' + (member.id === project.createdBy ? "Team lead" : "Member") + '</small></td><td>' + done + '/' + mine.length + '</td><td><div class="progress-track"><span style="width:' + percent + '%"></span></div>' + percent + '%</td></tr>';
   }).join("");
   const evidence = tasks.filter(task => task.evidence || (s.submissions || []).some(entry => entry.taskId === task.id)).map(task => '<div class="evidence-row"><span class="evidence-check">✓</span><div><b>' + esc(task.title) + '</b><small>' + esc(fullName(s, task.assigneeId)) + ' · ' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</small>' + renderTaskSubmissions(s, task) + '</div></div>').join("");
-  return pageHeading("TEACHER WORKSPACE", "Contribution", "Accepted work and assigned task completion, without self-reported hours.", assignmentSelect) +
+  return pageHeading("TEACHER WORKSPACE", "Progress", "Accepted work and assigned task completion, without self-reported hours.", assignmentSelect) +
     '<div class="presentation-controls"><div><label>Presenting team</label><select data-change="team-select" class="compact-select">' + projects.map(item => '<option value="' + item.id + '" ' + (item.id === project.id ? "selected" : "") + '>' + esc(item.name) + '</option>').join("") + '</select></div><div class="present-topic"><span class="eyebrow">PROJECT TOPIC</span><b>' + esc(project.topic) + '</b></div></div>' +
     '<section class="panel"><div class="panel-title-row"><div><h2>Team progress</h2><p>Completion increases when submitted work is accepted.</p></div>' + badge(completion + '% complete', "success") + '</div><div class="progress-track large"><span style="width:' + completion + '%"></span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Accepted / assigned</th><th>Completion</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>' +
     '<section class="panel"><div class="section-heading"><div><h2>Submitted evidence</h2><p>Open submitted work during the presentation.</p></div></div>' + (evidence || empty("No submitted evidence yet", "Evidence appears after a student submits work.")) + '</section>';
@@ -312,8 +372,12 @@ function renderStudentTeamDetail(s, project, user) {
   const lead = project.createdBy === user.id;
   const tasks = tasksForProject(s, project.id).slice().sort((x, y) => x.deadline.localeCompare(y.deadline));
   const loads = memberTaskLoad(s, project);
-  const preview = ui.taskPreview?.projectId === project.id ? ui.taskPreview : null;
   const completion = teamCompletion(s, project);
+  const openRequests = (s.handoverRequests || []).filter(request =>
+    request.status === "OPEN" && tasks.some(task => task.id === request.taskId)
+  );
+  const requestForTask = taskId => openRequests.find(request => request.taskId === taskId);
+  const taskTypeLabels = { CODE: "Coding", DESIGN: "Design", DOCUMENT: "Writing / research", CALCULATION: "Calculation", PRESENTATION: "Presentation", OTHER: "General" };
   const statusCounts = [
     ["Accepted", tasks.filter(t => t.status === "COMPLETED").length, "accepted"],
     ["In progress", tasks.filter(t => t.status === "IN_PROGRESS").length, "in-progress"],
@@ -325,18 +389,28 @@ function renderStudentTeamDetail(s, project, user) {
     const percent = load.assigned ? Math.round(load.completed / load.assigned * 100) : 0;
     return '<div class="member-progress"><div><b>' + esc(person?.name || "Member") + (load.userId === user.id ? ' <span class="muted tiny">(you)</span>' : '') + '</b><small>' + load.completed + '/' + load.assigned + ' accepted · ' + load.open + ' open</small></div><div class="progress-track"><span style="width:' + percent + '%"></span></div></div>';
   }).join("");
-  const taskRows = tasks.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Task part</th><th>Owner</th><th>Deadline</th><th>Status</th>' + (lead ? '<th>Reassign</th>' : '') + '</tr></thead><tbody>' + tasks.map(task => {
-    const control = lead && ["PENDING", "IN_PROGRESS"].includes(task.status)
-      ? '<form data-form="reassign-task" class="reassign-form"><input type="hidden" name="taskId" value="' + task.id + '"><select name="newAssigneeId">' + project.memberIds.filter(id => id !== task.assigneeId).map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select><input name="reason" maxlength="240" placeholder="Reason (optional)"><button class="mini-btn" type="submit">Move</button></form>'
-      : (lead ? '<span class="muted tiny">—</span>' : '');
-    return '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType.replaceAll("_", " ")) + '</small></td><td>' + esc(fullName(s, task.assigneeId)) + (task.assigneeId === user.id ? ' ' + badge("You", "indigo") : '') + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td>' + (lead ? '<td>' + control + '</td>' : '') + '</tr>';
-  }).join("") + '</tbody></table></div>' : empty("No tasks yet", "Create the first task and let Kormochitro split it across the team.");
-  const options = Object.entries(TASK_PRESETS).map(([key, preset]) => '<option value="' + key + '">' + esc(preset.label) + '</option>').join("");
-  const taskForm = lead && !preview
-    ? '<section class="panel task-create-panel"><div class="section-heading"><div><h3>Add and distribute a task</h3><p>One part per member. Existing unfinished tasks help balance assignments.</p></div></div><form data-form="create-task" class="task-create-form"><input type="hidden" name="projectId" value="' + project.id + '"><label>Task type<select name="preset" data-change="task-preset">' + options + '</select></label><label>Task title<input name="title" required maxlength="110" placeholder="e.g. Prepare the course presentation"></label><label class="full-span">Instructions<textarea name="description" rows="2" maxlength="2000" placeholder="What should the team deliver?"></textarea></label><label data-preset-panel="slides">Number of slides<input name="slideCount" type="number" min="' + project.memberIds.length + '" max="500" value="' + Math.max(project.memberIds.length, 12) + '"><small>Slide ranges are split as evenly as possible.</small></label><label data-preset-panel="topics" hidden>Work areas / sections<textarea name="scope" rows="3" placeholder="One topic, section, feature, or component per line"></textarea><small data-preset-hint>' + esc(TASK_PRESETS.SLIDES.hint) + '</small></label><label>Deadline<input name="deadline" type="date" min="' + todayISO() + '" max="' + assignment.deadline + '" value="' + assignment.deadline + '" required></label><button class="primary-btn" type="submit">Preview distribution →</button></form></section>' : '';
-  const previewPanel = preview
-    ? '<section class="panel distribution-preview"><div class="section-heading"><div><h3>Review distribution</h3><p>Exactly one part per team member. Change owners before confirming.</p></div>' + badge(preview.tasks.length + ' parts', "success") + '</div><div class="distribution-list">' + preview.tasks.map((task, index) => '<div class="distribution-row"><div><b>' + esc(task.title) + '</b><small>' + esc(task.taskType.replaceAll("_", " ")) + '</small></div><label>Assigned to<select data-change="preview-assignee" data-index="' + index + '">' + project.memberIds.map(id => '<option value="' + id + '" ' + (id === task.assigneeId ? 'selected' : '') + '>' + esc(fullName(s, id)) + '</option>').join("") + '</select></label></div>').join("") + '</div><div class="distribution-actions"><button class="outline-btn" data-action="reshuffle-task-preview" data-id="' + project.id + '">Reshuffle</button><button class="text-btn" data-action="cancel-task-preview">Cancel</button><button class="primary-btn" data-action="confirm-task-preview" data-id="' + project.id + '">Confirm and add tasks</button></div></section>' : '';
-  return '<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">' + esc(assignment?.courseName || "ASSIGNMENT") + '</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · ' + project.memberIds.length + '/' + (assignment?.maxTeamSize || "—") + ' members · Deadline ' + fmtDate(assignment?.deadline) + '</p></div>' + badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral") + '</div><section class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">TEAM COMPLETION</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(t => t.status === "COMPLETED").length + ' of ' + tasks.length + ' tasks accepted</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div><div class="status-counts">' + statusCounts.map(row => '<span><i class="' + row[2] + '"></i>' + row[0] + ' <b>' + row[1] + '</b></span>').join("") + '</div></section><div class="section-heading compact-heading"><div><h3>Individual progress</h3><p>Each member’s assigned and accepted tasks.</p></div></div><div class="member-progress-list">' + memberBars + '</div>' + taskForm + previewPanel + '<div class="section-heading table-heading"><div><h3>Team tasks</h3><p>Every part has its own owner, deadline, submission and review.</p></div>' + (tasks.length ? badge(tasks.length + ' task parts', "neutral") : '') + '</div>' + taskRows + '</section>';
+  const taskRows = tasks.length ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Action</th></tr></thead><tbody>' + tasks.map(task => {
+    const openRequest = requestForTask(task.id);
+    let action = '<span class="muted tiny">—</span>';
+    if (lead && ["PENDING", "IN_PROGRESS"].includes(task.status) && project.memberIds.length > 1 && !openRequest) {
+      action = '<form data-form="reassign-task" class="reassign-form"><input type="hidden" name="taskId" value="' + task.id + '"><select name="newAssigneeId">' + project.memberIds.filter(id => id !== task.assigneeId).map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select><input name="reason" maxlength="240" placeholder="Reason"><button class="mini-btn" type="submit">Move</button></form>';
+    } else if (task.assigneeId === user.id && ["PENDING", "IN_PROGRESS"].includes(task.status) && !openRequest) {
+      action = '<form data-form="request-handover" class="handover-request-form"><input type="hidden" name="taskId" value="' + task.id + '"><input name="reason" maxlength="500" placeholder="Why do you need a handover?" required><button class="mini-btn" type="submit">Ask for handover</button></form>';
+    } else if (openRequest && lead) {
+      action = badge("Handover requested", "warning");
+    }
+    const expected = task.expectedResult ? '<small>Expected: ' + esc(task.expectedResult) + '</small>' : '';
+    return '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(taskTypeLabels[task.taskType] || task.taskType) + ' · ' + esc(task.description || "No extra instructions.") + '</small>' + expected + '</td><td>' + esc(task.assigneeId ? fullName(s, task.assigneeId) : "Unassigned") + (task.assigneeId === user.id ? ' ' + badge("You", "indigo") : '') + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td><td>' + action + '</td></tr>';
+  }).join("") + '</tbody></table></div>' : empty("No tasks yet", "The team lead can add tasks as the assignment takes shape.");
+  const taskForm = lead
+    ? '<section class="panel task-create-panel"><div class="section-heading"><div><h3>Add a task</h3><p>Create the work that this specific course and topic actually needs. Assign it now or leave it unassigned.</p></div></div><form data-form="create-team-task" class="task-create-form"><input type="hidden" name="projectId" value="' + project.id + '"><label>Task title<input name="title" required maxlength="160" placeholder="e.g. Build the sensor calibration circuit"></label><label>Category<select name="taskType">' + TASK_TYPES.map(type => '<option value="' + type + '">' + esc(taskTypeLabels[type] || type) + '</option>').join("") + '</select></label><label class="full-span">Instructions<textarea name="description" rows="2" maxlength="2000" placeholder="What needs to be done?"></textarea></label><label class="full-span">Expected result<textarea name="expectedResult" rows="2" maxlength="2000" placeholder="What should be ready when this task is finished?"></textarea></label><label>Deadline<input name="deadline" type="date" min="' + todayISO() + '" max="' + assignment.deadline + '" value="' + assignment.deadline + '" required></label><label>Owner<select name="assigneeId"><option value="">Leave unassigned</option>' + project.memberIds.map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select></label><button class="primary-btn" type="submit">Add task</button></form></section>' : '';
+  const handoverPanel = lead && openRequests.length
+    ? '<section class="panel handover-panel"><div class="section-heading"><div><h3>Handover requests</h3><p>Someone needs help. Choose who will take over; task history and evidence stay attached.</p></div>' + badge(openRequests.length + ' open', "warning") + '</div>' + openRequests.map(request => {
+      const task = tasks.find(item => item.id === request.taskId);
+      if (!task) return "";
+      return '<div class="handover-request-row"><div><b>' + esc(task.title) + '</b><small>Requested by ' + esc(fullName(s, request.requestedBy)) + ' · ' + fmtDateTime(request.createdAt) + '</small><p>' + esc(request.reason) + '</p></div><form data-form="resolve-handover"><input type="hidden" name="requestId" value="' + request.id + '"><select name="newAssigneeId" required>' + project.memberIds.filter(id => id !== task.assigneeId).map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select><input name="note" maxlength="240" placeholder="Handover note"><button class="primary-btn" type="submit">Transfer task</button></form></div>';
+    }).join("") + '</section>' : '';
+  return '<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">' + esc(assignment?.courseName || "ASSIGNMENT") + '</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · ' + project.memberIds.length + '/' + (assignment?.maxTeamSize || "—") + ' members · Deadline ' + fmtDate(assignment?.deadline) + '</p></div>' + badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral") + '</div><section class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">TEAM COMPLETION</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(t => t.status === "COMPLETED").length + ' of ' + tasks.length + ' tasks accepted</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div><div class="status-counts">' + statusCounts.map(row => '<span><i class="' + row[2] + '"></i>' + row[0] + ' <b>' + row[1] + '</b></span>').join("") + '</div></section><div class="section-heading compact-heading"><div><h3>Individual progress</h3><p>Accepted tasks compared with each member’s assigned work.</p></div></div><div class="member-progress-list">' + memberBars + '</div>' + taskForm + handoverPanel + '<div class="section-heading table-heading"><div><h3>Team task board</h3><p>Build the task list around the course. Owners can change as the work changes.</p></div>' + (tasks.length ? badge(tasks.length + ' tasks', "neutral") : '') + '</div>' + taskRows + '</section>';
 }
 
 function renderStudentTasks(s, user) {
@@ -347,7 +421,7 @@ function renderStudentTasks(s, user) {
   const states = ["ALL", "PENDING", "IN_PROGRESS", "IN_REVIEW", "COMPLETED"];
   return pageHeading("STUDENT WORKSPACE", "Team tasks", "A shared view of the work and who owns each part.", '<span class="soft-stat">' + tasks.length + ' total tasks</span>') +
     '<div class="filter-tabs">' + states.map(value => '<button data-action="filter-tasks" data-value="' + value + '" class="' + (filter === value ? "active" : "") + '">' + (value === "ALL" ? "All tasks" : statusLabel(value)) + '</button>').join("") + '</div>' +
-    (shown.length ? '<div class="panel table-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Team</th><th>Owner</th><th>Deadline</th><th>Status</th></tr></thead><tbody>' + shown.map(task => '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType) + ' · ' + esc(task.description) + '</small></td><td>' + esc(projectForTask(s, task)?.name || "—") + '</td><td>' + esc(fullName(s, task.assigneeId)) + (task.assigneeId === user.id ? ' ' + badge("You", "indigo") : '') + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td></tr>').join("") + '</tbody></table></div></div>' : empty("No tasks in this view", "Try another status filter or join an assignment first."));
+    (shown.length ? '<div class="panel table-panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Team</th><th>Owner</th><th>Deadline</th><th>Status</th></tr></thead><tbody>' + shown.map(task => '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType) + ' · ' + esc(task.description) + '</small></td><td>' + esc(projectForTask(s, task)?.name || "—") + '</td><td>' + esc(task.assigneeId ? fullName(s, task.assigneeId) : "Unassigned") + (task.assigneeId === user.id ? ' ' + badge("You", "indigo") : '') + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td></tr>').join("") + '</tbody></table></div></div>' : empty("No tasks in this view", "Try another status filter or join an assignment first."));
 }
 
 function renderProgress(s, user) {
@@ -450,34 +524,37 @@ document.addEventListener("click", async event => {
       } else {
         joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
       }
-    } else if (action === "reshuffle-task-preview") {
-      const preview = ui.taskPreview;
-      if (!preview || preview.projectId !== button.dataset.id) throw new Error("Task preview not found.");
-      const project = s.projects.find(item => item.id === preview.projectId);
-      ui.taskPreview.tasks = buildTaskParts(s, project, user, preview.input);
-      render();
-    } else if (action === "cancel-task-preview") {
-      ui.taskPreview = null;
-      render();
-    } else if (action === "confirm-task-preview") {
-      const preview = ui.taskPreview;
-      if (!preview || preview.projectId !== button.dataset.id) throw new Error("Task preview not found.");
-      const project = s.projects.find(item => item.id === preview.projectId);
-      const owners = preview.tasks.map(task => task.assigneeId);
-      if (owners.length !== project.memberIds.length || new Set(owners).size !== project.memberIds.length || project.memberIds.some(id => !owners.includes(id))) {
-        throw new Error("Each team member must receive exactly one part. Correct the owners or reshuffle.");
-      }
-      if (isCloudMode()) {
-        await createCloudTaskParts(project.id, preview.tasks);
-        ui.taskPreview = null;
+    } else if (action === "open-notification") {
+      const notice = (s.notifications || []).find(item => item.id === button.dataset.id);
+      if (notice && !notice.readAt && isCloudMode()) {
+        await markCloudNotificationRead(notice.id);
         await refreshConnectedWorkspace();
-        render();
-      } else {
-        updateState(state => state.tasks.push(...preview.tasks));
-        ui.taskPreview = null;
-        render();
+      } else if (notice && !isCloudMode()) {
+        updateState(state => {
+          const row = (state.notifications || []).find(item => item.id === notice.id);
+          if (row) row.readAt = row.readAt || nowISO();
+        });
       }
-      toast("Tasks distributed across the team.");
+      if (notice?.taskId) ui.selectedTask = notice.taskId;
+      const team = s.projects.find(project => project.id === (button.dataset.team || notice?.teamId));
+      if (team && user.role === "TEACHER") {
+        ui.selectedTeamId = team.id;
+        ui.selectedAssignmentId = team.assignmentId;
+        ui.monitorView = "teams";
+      }
+      const requestedPage = button.dataset.page || notice?.targetPage || "";
+      ui.page = user.role === "TEACHER" && ["Reviews","Tasks","Progress","My Team"].includes(requestedPage)
+        ? "Monitor"
+        : requestedPage;
+      render();
+    } else if (action === "mark-all-notifications-read") {
+      if (isCloudMode()) {
+        await markAllCloudNotificationsRead(user.id);
+        await refreshConnectedWorkspace();
+      } else {
+        updateState(state => { state.notifications = (state.notifications || []).map(item => ({ ...item, readAt: item.readAt || nowISO() })); });
+      }
+      render(); toast("Notifications marked as read.");
     } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
     else if (action === "view-student-record") {
@@ -523,23 +600,7 @@ document.addEventListener("change", event => {
     }
     return;
   }
-  if (field.dataset.change === "preview-assignee") {
-    const preview = ui.taskPreview;
-    const index = Number(field.dataset.index);
-    if (preview && preview.tasks[index]) {
-      preview.tasks[index].assigneeId = field.value;
-      render();
-    }
-  } else if (field.dataset.change === "task-preset") {
-    const preset = TASK_PRESETS[field.value];
-    const form = field.closest("form");
-    const slides = form?.querySelector('[data-preset-panel="slides"]');
-    const topics = form?.querySelector('[data-preset-panel="topics"]');
-    const hint = form?.querySelector("[data-preset-hint]");
-    if (slides) slides.hidden = preset?.mode !== "slides";
-    if (topics) topics.hidden = preset?.mode === "slides";
-    if (hint && preset) hint.textContent = preset.hint;
-  } else if (field.dataset.change === "assignment-select") {
+  if (field.dataset.change === "assignment-select") {
     ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
   } else if (field.dataset.change === "team-select") {
     ui.selectedTeamId = field.value; render();
@@ -615,19 +676,32 @@ document.addEventListener("submit", async event => {
         updateState(state => createTeam(state, user, assignment, data.get("name"), data.get("topic")));
         ui.joinAssignmentId = ""; render(); toast("Your team space has been created.");
       }
-    } else if (type === "create-task") {
+    } else if (type === "create-team-task") {
       const project = s.projects.find(item => item.id === data.get("projectId"));
-      if (!project || project.createdBy !== user.id) throw new Error("Only the team lead can distribute team tasks.");
-      const input = {
-        preset: data.get("preset"),
-        title: data.get("title"),
-        description: data.get("description"),
-        scope: data.get("scope"),
-        slideCount: data.get("slideCount"),
-        deadline: data.get("deadline")
+      if (!project || project.createdBy !== user.id) throw new Error("Only the team lead can create team tasks.");
+      const task = {
+        title: String(data.get("title") || "").trim(),
+        description: String(data.get("description") || "").trim(),
+        expectedResult: String(data.get("expectedResult") || "").trim(),
+        taskType: String(data.get("taskType") || "OTHER"),
+        deadline: String(data.get("deadline") || ""),
+        assigneeId: String(data.get("assigneeId") || "") || null
       };
-      ui.taskPreview = { projectId: project.id, input, tasks: buildTaskParts(s, project, user, input) };
-      render();
+      if (task.title.length < 2 || task.title.length > 160) throw new Error("Enter a task title between 2 and 160 characters.");
+      if (task.description.length > 2000 || task.expectedResult.length > 2000) throw new Error("Instructions and expected result must be 2,000 characters or fewer.");
+      if (!task.deadline || task.deadline > assignmentForProject(s, project).deadline) throw new Error("Choose a deadline on or before the assignment deadline.");
+      if (task.assigneeId && !project.memberIds.includes(task.assigneeId)) throw new Error("Choose a current team member.");
+      if (isCloudMode()) {
+        await createCloudFlexibleTask(project.id, task);
+        await refreshConnectedWorkspace();
+      } else {
+        updateState(state => {
+          const newTask = { id: uid("task"), projectId: project.id, ...task, effortPoints: 1, status: "PENDING", reviewRound: 0, assignReason: task.assigneeId ? "Assigned by team lead" : "Unassigned by team lead", submittedAt: null, completedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
+          state.tasks.push(newTask);
+          state.audit.push({ id: uid("audit"), projectId: project.id, taskId: newTask.id, actorId: user.id, action: "TASK_ADDED", note: task.assigneeId ? "Task created and assigned by team lead." : "Task created without an owner.", createdAt: nowISO() });
+        });
+      }
+      render(); toast("Task added to the team board.");
     } else if (type === "reassign-task") {
       const task = s.tasks.find(item => item.id === data.get("taskId"));
       if (!task) throw new Error("Task not found.");
@@ -642,6 +716,48 @@ document.addEventListener("submit", async event => {
         render();
       }
       toast("Task reassigned. Existing submissions and history remain attached.");
+    } else if (type === "request-handover") {
+      const task = s.tasks.find(item => item.id === data.get("taskId"));
+      if (!task || task.assigneeId !== user.id || !["PENDING","IN_PROGRESS"].includes(task.status)) throw new Error("Only the current owner can request a handover for active work.");
+      const reason = String(data.get("reason") || "").trim();
+      if (reason.length < 2 || reason.length > 500) throw new Error("Add a short reason (2–500 characters).");
+      if (isCloudMode()) {
+        await requestCloudHandover(task.id, reason);
+        await refreshConnectedWorkspace();
+      } else {
+        updateState(state => {
+          state.handoverRequests ||= [];
+          state.handoverRequests.push({ id: uid("handover"), taskId: task.id, requestedBy: user.id, reason, status: "OPEN", createdAt: nowISO() });
+        });
+      }
+      render(); toast("Handover request sent to your team lead.");
+    } else if (type === "resolve-handover") {
+      const request = (s.handoverRequests || []).find(item => item.id === data.get("requestId") && item.status === "OPEN");
+      if (!request) throw new Error("Open handover request not found.");
+      const task = s.tasks.find(item => item.id === request.taskId);
+      const project = task && projectForTask(s, task);
+      const newOwner = String(data.get("newAssigneeId") || "");
+      const note = String(data.get("note") || "").trim();
+      if (!project || project.createdBy !== user.id) throw new Error("Only the team lead can resolve this handover.");
+      if (!project.memberIds.includes(newOwner) || newOwner === task.assigneeId) throw new Error("Choose another current team member.");
+      if (isCloudMode()) {
+        await resolveCloudHandover(request.id, newOwner, note);
+        await refreshConnectedWorkspace();
+      } else {
+        updateState(state => {
+          const currentTask = state.tasks.find(item => item.id === task.id);
+          currentTask.assigneeId = newOwner;
+          currentTask.assignReason = "Handover: " + (note || request.reason);
+          const currentRequest = (state.handoverRequests || []).find(item => item.id === request.id);
+          currentRequest.status = "RESOLVED";
+          currentRequest.resolvedBy = user.id;
+          currentRequest.resolvedTo = newOwner;
+          currentRequest.resolutionNote = note;
+          currentRequest.resolvedAt = nowISO();
+          state.audit.push({ id: uid("audit"), projectId: project.id, taskId: task.id, actorId: user.id, action: "HANDOVER_RESOLVED", note: "Task transferred to " + fullName(state, newOwner) + ". " + (note || request.reason), createdAt: nowISO() });
+        });
+      }
+      render(); toast("Task transferred. Its history and evidence were preserved.");
     } else if (type === "submit-task") {
       const task = s.tasks.find(t => t.id === data.get("taskId"));
       const fileValue = data.get("file");
