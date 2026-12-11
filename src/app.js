@@ -695,7 +695,6 @@ document.addEventListener("submit", async event => {
       }
       toast("Task reassigned. Existing submissions and history remain attached.");
     } else if (type === "submit-task") {
-    } else if (type === "submit-task") {
       const task = s.tasks.find(t => t.id === data.get("taskId"));
       const fileValue = data.get("file");
       const file = fileValue && fileValue.size > 0 ? fileValue : null;
