@@ -201,13 +201,18 @@ test("submissions do not require unverifiable hour logs and preserve every round
 });
 
 test("student submission UI accepts common documents or a web link without a progress form", () => {
-  assert.match(app, /name="file" type="file" accept="\.pdf,\.doc,\.docx,\.ppt,\.pptx,\.odt,\.odp"/);
+  assert.match(app, /name="file" type="file" data-file-input/);
+  assert.doesNotMatch(app, /name="file" type="file" accept=/);
+  assert.match(app, /data-file-status/);
+  assert.match(app, /header should say CONNECTED/);
   assert.match(app, /name="webUrl" type="url"/);
   assert.match(app, /name="note" rows="2" maxlength="2000"/);
   assert.match(app, /Submit a revised version/);
   assert.match(app, /function renderTaskSubmissions/);
   assert.doesNotMatch(app, /data-form="log-progress"/);
   assert.match(cloud, /MAX_SUBMISSION_BYTES = 20 \* 1024 \* 1024/);
+  assert.match(cloud, /Mobile document providers can report an empty or generic MIME type/);
+  assert.doesNotMatch(cloud, /file\.type && file\.type !== mimeType/);
   assert.match(cloud, /createSignedUrl\(row\.storage_path, 3600\)/);
   assert.match(cloud, /submit_task_with_evidence/);
 });
