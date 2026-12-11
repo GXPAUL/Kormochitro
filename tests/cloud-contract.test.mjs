@@ -9,6 +9,7 @@ const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/202
 const joinCodeMigration = await readFile(new URL("../supabase/migrations/20261209181057_assignment_join_code_gate.sql", import.meta.url), "utf8");
 const submissionMigration = await readFile(new URL("../supabase/migrations/20261209192943_submission_storage.sql", import.meta.url), "utf8");
 const mobileStorageMigration = await readFile(new URL("../supabase/migrations/20261211162009_mobile_storage_path_policies.sql", import.meta.url), "utf8");
+const taskDistributionMigration = await readFile(new URL("../supabase/migrations/20261211173857_task_distribution.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -236,4 +237,34 @@ test("returning from the native file picker never redraws an open submission for
 test("submission UI explains that selecting a file attaches it until submit is pressed", () => {
   assert.match(app, /Choose a file, then press Submit for review to upload it/);
   assert.match(app, /ready when you press Submit for review/);
+});
+
+
+test("task distribution is an atomic one-part-per-member operation with authenticated-only access", () => {
+  assert.match(taskDistributionMigration, /create or replace function public\\.add_team_task_parts\\(p_team_id uuid, p_tasks jsonb\\)/i);
+  assert.match(taskDistributionMigration, /if auth\\.uid\\(\\) is null/i);
+  assert.match(taskDistributionMigration, /jsonb_array_length\\(p_tasks\\) <> v_members/i);
+  assert.match(taskDistributionMigration, /count\\(distinct x\\.assignee_id\\)/i);
+  assert.match(taskDistributionMigration, /TASKS_DISTRIBUTED/i);
+  assert.match(taskDistributionMigration, /revoke all on function public\\.add_team_task_parts\\(uuid,jsonb\\) from public, anon/i);
+  assert.match(taskDistributionMigration, /grant execute on function public\\.add_team_task_parts\\(uuid,jsonb\\) to authenticated/i);
+  assert.match(cloud, /export async function createCloudTaskParts[\\s\\S]*rpc\\("add_team_task_parts"/);
+  assert.match(app, /await createCloudTaskParts\\(project\\.id, preview\\.tasks\\)/);
+});
+
+test("task reassignment keeps its team-lead and active-task boundaries and audit trail", () => {
+  const start = taskDistributionMigration.indexOf("create or replace function public.reassign_team_task(");
+  const body = taskDistributionMigration.slice(start);
+  assert.notEqual(start, -1);
+  assert.match(body, /v_team_lead is distinct from auth\\.uid\\(\\)/i);
+  assert.match(body, /v_task\\.status not in \\('PENDING','IN_PROGRESS'\\)/i);
+  assert.match(body, /where m\\.team_id = v_task\\.team_id and m\\.user_id = p_new_assignee_id/i);
+  assert.match(body, /action, note[\\s\\S]*'TASK_REASSIGNED'/i);
+  const update = body.slice(body.indexOf("update public.tasks"), body.indexOf("insert into public.audit_log"));
+  assert.match(update, /set assignee_id = p_new_assignee_id,[\\s\\S]*assign_reason = v_reason/i);
+  assert.doesNotMatch(update, /status\\s*=|evidence\\s*=|review_round\\s*=/i);
+  assert.match(body, /revoke all on function public\\.reassign_team_task\\(uuid,uuid,text\\) from public, anon/i);
+  assert.match(body, /grant execute on function public\\.reassign_team_task\\(uuid,uuid,text\\) to authenticated/i);
+  assert.match(cloud, /export async function reassignCloudTask[\\s\\S]*rpc\\("reassign_team_task"/);
+  assert.match(app, /await reassignCloudTask\\(task\\.id, newOwner, reason\\)/);
 });
