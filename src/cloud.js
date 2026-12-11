@@ -344,7 +344,8 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
     const extension = fileName.split(".").pop()?.toLowerCase();
     mimeType = FILE_TYPES[extension];
     if (!mimeType) throw new Error("Supported files: PDF, DOC/DOCX, PPT/PPTX, ODT and ODP.");
-    if (file.type && file.type !== mimeType) throw new Error("The file type does not match its extension.");
+    // Mobile document providers can report an empty or generic MIME type.
+    // Validate the supported extension, then send the matching bucket MIME type.
     const sessionResult = await supabase.auth.getSession();
     const session = unwrap(sessionResult).session;
     if (!session?.user?.id) throw new Error("Your session expired. Please sign in again.");
