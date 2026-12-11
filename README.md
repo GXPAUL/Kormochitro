@@ -11,6 +11,7 @@ Kormochitro is a student teamwork workspace for assignment planning, skill-aware
 - Each resubmission is preserved as a separate version for peer and teacher review.
 - Uploaded files are kept in a private Supabase Storage bucket, limited to 20 MiB, and accessible to the task's team and assignment teacher.
 - The local demo remains link-only; file uploads require the connected Supabase workspace.
+- Mobile file selection does not pre-filter the phone's Files picker; supported extensions are checked after selection, and generic mobile MIME metadata is tolerated.
 
 ### v0.3 — Feature completion
 
