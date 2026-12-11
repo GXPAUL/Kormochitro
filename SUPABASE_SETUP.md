@@ -122,6 +122,16 @@ The local demo supports web links only. Direct file uploads require the connecte
 
 The database schema is ready, but the connected end-to-end file-upload flow still needs a live student/teacher acceptance test after the frontend branch is merged and deployed. Do not rerun the migration on the current project.
 
+## 11. Mobile file-picker and Storage policy fix
+
+The mobile upload fix is recorded in Supabase as migration `20261211162009`:
+
+`supabase/migrations/20261211162009_mobile_storage_path_policies.sql`
+
+It corrects Storage RLS expressions to reference `storage.objects.name` explicitly. The earlier policy accidentally resolved an unqualified `name` reference to the team's name inside subqueries, which prevented expected upload/read access. The new policy was applied and verified against the configured project.
+
+The web file input no longer filters the phone's native file browser by extension. The app validates supported file extensions after selection and does not reject Android/iOS file providers that report a generic MIME type. In the connected workspace the selected file is uploaded to the private bucket. Demo mode can test selection but cannot upload; the header must show `CONNECTED`.
+
 ## 11. Current feature boundaries
 
 - CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
