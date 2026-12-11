@@ -198,7 +198,7 @@ function renderNotifications(s, user) {
   const notifications = (s.notifications || []).slice().sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const unread = notifications.filter(item => !item.readAt).length;
   const content = notifications.length
-    ? '<div class="notification-list">' + notifications.map(item => '<button class="notification-row ' + (item.readAt ? '' : 'unread') + '" data-action="open-notification" data-id="' + item.id + '" data-page="' + esc(item.targetPage || (user.role === "TEACHER" ? "Monitor" : "My Work")) + '" data-task="' + esc(item.taskId || '') + '"><span class="notification-dot"></span><span class="notification-copy"><b>' + esc(item.title) + '</b><small>' + fmtDateTime(item.createdAt) + '</small><span>' + esc(item.body) + '</span></span><span class="row-arrow">→</span></button>').join("") + '</div>'
+    ? '<div class="notification-list">' + notifications.map(item => '<button class="notification-row ' + (item.readAt ? '' : 'unread') + '" data-action="open-notification" data-id="' + item.id + '" data-page="' + esc(item.targetPage || (user.role === "TEACHER" ? "Monitor" : "My Work")) + '" data-task="' + esc(item.taskId || '') + '" data-team="' + esc(item.teamId || '') + '"><span class="notification-dot"></span><span class="notification-copy"><b>' + esc(item.title) + '</b><small>' + fmtDateTime(item.createdAt) + '</small><span>' + esc(item.body) + '</span></span><span class="row-arrow">→</span></button>').join("") + '</div>'
     : empty("You're all caught up", "Task assignments, handovers, submissions and review updates will appear here.");
   return pageHeading("WORKSPACE INBOX", "Notifications", "Updates for your work, team and class.", unread ? '<button class="outline-btn" data-action="mark-all-notifications-read">Mark all as read</button>' + badge(unread + ' unread', 'warning') : badge("All caught up", "success")) + content;
 }
@@ -524,6 +524,37 @@ document.addEventListener("click", async event => {
       } else {
         joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
       }
+    } else if (action === "open-notification") {
+      const notice = (s.notifications || []).find(item => item.id === button.dataset.id);
+      if (notice && !notice.readAt && isCloudMode()) {
+        await markCloudNotificationRead(notice.id);
+        await refreshConnectedWorkspace();
+      } else if (notice && !isCloudMode()) {
+        updateState(state => {
+          const row = (state.notifications || []).find(item => item.id === notice.id);
+          if (row) row.readAt = row.readAt || nowISO();
+        });
+      }
+      if (notice?.taskId) ui.selectedTask = notice.taskId;
+      const team = s.projects.find(project => project.id === (button.dataset.team || notice?.teamId));
+      if (team && user.role === "TEACHER") {
+        ui.selectedTeamId = team.id;
+        ui.selectedAssignmentId = team.assignmentId;
+        ui.monitorView = "teams";
+      }
+      const requestedPage = button.dataset.page || notice?.targetPage || "";
+      ui.page = user.role === "TEACHER" && ["Reviews","Tasks","Progress","My Team"].includes(requestedPage)
+        ? "Monitor"
+        : requestedPage;
+      render();
+    } else if (action === "mark-all-notifications-read") {
+      if (isCloudMode()) {
+        await markAllCloudNotificationsRead(user.id);
+        await refreshConnectedWorkspace();
+      } else {
+        updateState(state => { state.notifications = (state.notifications || []).map(item => ({ ...item, readAt: item.readAt || nowISO() })); });
+      }
+      render(); toast("Notifications marked as read.");
     } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
     else if (action === "view-student-record") {
