@@ -8,6 +8,7 @@ const reviewIntegrityMigration = await readFile(new URL("../supabase/migrations/
 const rlsHardeningMigration = await readFile(new URL("../supabase/migrations/20261209180703_rls_helper_isolation.sql", import.meta.url), "utf8");
 const joinCodeMigration = await readFile(new URL("../supabase/migrations/20261209181057_assignment_join_code_gate.sql", import.meta.url), "utf8");
 const submissionMigration = await readFile(new URL("../supabase/migrations/20261209192943_submission_storage.sql", import.meta.url), "utf8");
+const mobileStorageMigration = await readFile(new URL("../supabase/migrations/20261211162000_mobile_storage_path_policies.sql", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
@@ -215,4 +216,11 @@ test("student submission UI accepts common documents or a web link without a pro
   assert.doesNotMatch(cloud, /file\.type && file\.type !== mimeType/);
   assert.match(cloud, /createSignedUrl\(row\.storage_path, 3600\)/);
   assert.match(cloud, /submit_task_with_evidence/);
+});
+
+test("mobile Storage policies qualify the object path instead of the team's name", () => {
+  assert.match(mobileStorageMigration, /storage\.foldername\(storage\.objects\.name\)/);
+  assert.match(mobileStorageMigration, /where sub\.storage_path = storage\.objects\.name/);
+  assert.match(mobileStorageMigration, /sub\.submitted_by::text = \(storage\.foldername\(storage\.objects\.name\)\)\[4\]/);
+  assert.doesNotMatch(mobileStorageMigration, /storage\.foldername\(tm\.name\)/);
 });
