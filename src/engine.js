@@ -1,4 +1,4 @@
-import { TEMPLATES } from "./data.js";
+import { TEMPLATES, TASK_PRESETS } from "./data.js";
 import { uid } from "./store.js";
 
 const localDateISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -253,38 +253,21 @@ export function attentionItems(s, teacherId) {
   const assignmentIds = assignments.map(a => a.id);
   const projects = s.projects.filter(p => assignmentIds.includes(p.assignmentId));
   for (const project of projects) {
-    const tasks = tasksForProject(s, project.id);
-    for (const task of tasks) {
-      if (task.status !== "COMPLETED" && task.deadline < today) items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "HIGH", type: "Overdue task", message: `${task.title} passed its deadline (${fmtDate(task.deadline)}).` });
-      if (task.status === "IN_PROGRESS") {
-        const latest = s.progress.filter(p => p.taskId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-        if (latest && now - new Date(latest.createdAt).getTime() > 3 * 86400000) items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "MEDIUM", type: "Stalled task", message: `No progress for 3+ days: ${task.title}.` });
+    for (const task of tasksForProject(s, project.id)) {
+      if (task.status !== "COMPLETED" && task.deadline < today) {
+        items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "HIGH", type: "Overdue task", message: `${task.title} passed its deadline (${fmtDate(task.deadline)}).` });
       }
-      if (task.status === "IN_REVIEW" && task.submittedAt && now - new Date(task.submittedAt).getTime() > 2 * 86400000) items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "MEDIUM", type: "Slow review", message: `Waiting for votes for 2+ days: ${task.title}.` });
-    }
-    const effort = effortShare(s, project);
-    const threshold = 100 / Math.max(project.memberIds.length, 1) + 20;
-    effort.filter(x => x.percent > threshold).forEach(x => items.push({ projectId: project.id, memberId: x.userId, team: project.name, level: "MEDIUM", type: "Unbalanced team", message: `${shortName(s, x.userId)} holds ${x.percent}% of assigned effort.` }));
-    const a = assignmentForProject(s, project);
-    const elapsed = a.deadline === a.startDate ? 100 : Math.max(0, daysBetween(a.startDate, today) / Math.max(daysBetween(a.startDate, a.deadline), 1) * 100);
-    if (elapsed > 30) {
-      project.memberIds.forEach(userId => {
-        const assigned = tasks.filter(t => t.assigneeId === userId);
-        if (assigned.length && !s.progress.some(p => p.memberId === userId && assigned.some(t => t.id === p.taskId))) items.push({ projectId: project.id, memberId: userId, team: project.name, level: "MEDIUM", type: "Silent member", message: `${shortName(s, userId)} has no progress updates.` });
-      });
+      if (task.status === "IN_PROGRESS") {
+        const latest = s.audit.filter(entry => entry.taskId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        if (latest && now - new Date(latest.createdAt).getTime() > 3 * 86400000) {
+          items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "MEDIUM", type: "Stalled task", message: `No task activity for 3+ days: ${task.title}.` });
+        }
+      }
+      if (task.status === "IN_REVIEW" && task.submittedAt && now - new Date(task.submittedAt).getTime() > 2 * 86400000) {
+        items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "MEDIUM", type: "Slow review", message: `Waiting for votes for 2+ days: ${task.title}.` });
+      }
     }
   }
-  const allReviewsByUser = new Map();
-  s.reviews.forEach(r => {
-    const arr = allReviewsByUser.get(r.reviewerId) || [];
-    arr.push(r); allReviewsByUser.set(r.reviewerId, arr);
-  });
-  allReviewsByUser.forEach((votes, userId) => {
-    if (votes.length >= 3 && votes.every(v => v.decision === "ACCEPT")) {
-      const project = s.projects.find(p => p.memberIds.includes(userId) && assignmentIds.includes(p.assignmentId));
-      if (project) items.push({ projectId: project.id, memberId: userId, team: project.name, level: "LOW", type: "Rubber-stamp voter", message: `${shortName(s, userId)} accepted all ${votes.length} recorded reviews.` });
-    }
-  });
   const rank = { HIGH: 0, MEDIUM: 1, LOW: 2 };
   return items.sort((a, b) => rank[a.level] - rank[b.level] || a.team.localeCompare(b.team));
 }
@@ -301,6 +284,115 @@ export function portfolioForUser(s, userId) {
   return { tasks: userTasks, completed, hours, skillRows, assignmentCount: new Set(userTasks.map(t => projectForTask(s, t)?.assignmentId).filter(Boolean)).size };
 }
 
+
+function shuffled(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+export function memberTaskLoad(s, project) {
+  const tasks = tasksForProject(s, project.id);
+  return project.memberIds.map(userId => {
+    const mine = tasks.filter(task => task.assigneeId === userId);
+    const completed = mine.filter(task => task.status === "COMPLETED").length;
+    return { userId, assigned: mine.length, completed, open: mine.length - completed };
+  });
+}
+
+export function buildTaskParts(s, project, user, input) {
+  if (!project || project.createdBy !== user?.id) throw new Error("Only the team lead can create and distribute tasks.");
+  const memberIds = [...project.memberIds];
+  if (memberIds.length < 2) throw new Error("Add at least 2 team members before distributing a task.");
+  const title = String(input.title || "").trim();
+  const description = String(input.description || "").trim();
+  const preset = TASK_PRESETS[input.preset];
+  if (title.length < 2 || title.length > 110) throw new Error("Task title must be between 2 and 110 characters.");
+  if (!preset) throw new Error("Choose a valid task type.");
+  if (description.length > 2000) throw new Error("Task instructions must be 2,000 characters or fewer.");
+  const assignment = assignmentForProject(s, project);
+  const deadline = String(input.deadline || "");
+  if (!deadline || deadline > assignment.deadline) throw new Error("Choose a deadline on or before the assignment deadline.");
+
+  const count = memberIds.length;
+  let labels = [];
+  if (preset.mode === "slides") {
+    const slideCount = Number(input.slideCount);
+    if (!Number.isInteger(slideCount) || slideCount < count || slideCount > 500) {
+      throw new Error(`Enter between ${count} and 500 slides so every member receives a range.`);
+    }
+    const base = Math.floor(slideCount / count);
+    const remainder = slideCount % count;
+    let next = 1;
+    labels = Array.from({ length: count }, (_, index) => {
+      const size = base + (index < remainder ? 1 : 0);
+      const end = next + size - 1;
+      const label = `Slides ${next}–${end}`;
+      next = end + 1;
+      return label;
+    });
+  } else {
+    const scopeItems = String(input.scope || "").split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    const groups = Array.from({ length: count }, () => []);
+    scopeItems.forEach((item, index) => groups[index % count].push(item));
+    labels = groups.map((group, index) => group.length ? group.join(" + ") : `Part ${index + 1}`);
+  }
+
+  // Randomize the parts; distribute them to the least-loaded members first.
+  // Equal current workloads are broken randomly, not by a fixed name/order.
+  const workloads = memberTaskLoad(s, project);
+  const tieOrder = shuffled(memberIds);
+  const tieRank = new Map(tieOrder.map((id, index) => [id, index]));
+  const rankedMembers = workloads.slice().sort((a, b) => a.open - b.open || tieRank.get(a.userId) - tieRank.get(b.userId));
+  const assignedLabels = shuffled(labels);
+  const createdAt = nowISO();
+
+  return assignedLabels.map((label, index) => {
+    const member = rankedMembers[index];
+    const partTitle = `${title} — ${label}`.slice(0, 160);
+    const partDescription = [description, `Part: ${label}`].filter(Boolean).join("\n\n");
+    return {
+      id: uid("task"),
+      projectId: project.id,
+      title: partTitle,
+      description: partDescription,
+      taskType: preset.taskType,
+      effortPoints: 1,
+      deadline,
+      assigneeId: member.userId,
+      status: "PENDING",
+      reviewRound: 0,
+      assignReason: "Workload-aware random distribution",
+      submittedAt: null,
+      evidence: "",
+      createdAt,
+      priority: "MEDIUM"
+    };
+  });
+}
+
+export function reassignTask(s, task, user, newAssigneeId, reason = "") {
+  const project = projectForTask(s, task);
+  if (!project || project.createdBy !== user?.id) throw new Error("Only the team lead can reassign this task.");
+  if (!["PENDING", "IN_PROGRESS"].includes(task.status)) throw new Error("Only pending or in-progress tasks can be reassigned.");
+  if (!project.memberIds.includes(newAssigneeId)) throw new Error("Choose a current member of this team.");
+  if (newAssigneeId === task.assigneeId) throw new Error("Choose a different task owner.");
+  const note = String(reason || "").trim() || "Team lead reassigned the task.";
+  if (note.length > 240) throw new Error("The reassignment reason must be 240 characters or fewer.");
+  const previousOwner = task.assigneeId;
+  task.assigneeId = newAssigneeId;
+  task.assignReason = note;
+  s.audit.push({
+    id: uid("audit"), projectId: project.id, taskId: task.id, actorId: user.id,
+    action: "TASK_REASSIGNED",
+    note: `${task.title}: reassigned from ${fullName(s, previousOwner)} to ${fullName(s, newAssigneeId)}. ${note}`,
+    createdAt: nowISO()
+  });
+}
+
 export function teamCompletion(s, project) {
   const tasks = tasksForProject(s, project.id);
   if (!tasks.length) return 0;
@@ -314,21 +406,28 @@ export function progressForTask(s, task) {
 }
 
 export function reportRows(s, assignmentId) {
-  const projects = s.projects.filter(p => p.assignmentId === assignmentId);
+  const projects = s.projects.filter(project => project.assignmentId === assignmentId);
   const rows = [];
   for (const project of projects) {
     const tasks = tasksForProject(s, project.id);
-    const totalEffort = tasks.reduce((n, t) => n + t.effortPoints, 0) || 1;
     for (const userId of project.memberIds) {
-      const mine = tasks.filter(t => t.assigneeId === userId);
-      const done = mine.filter(t => t.status === "COMPLETED");
-      const effort = mine.reduce((n, t) => n + t.effortPoints, 0);
-      const hours = s.progress.filter(p => p.memberId === userId && mine.some(t => t.id === p.taskId)).reduce((n, p) => n + Number(p.hours), 0);
-      const acceptedFirst = done.filter(t => t.reviewRound === 1).length;
-      const onTime = done.filter(t => t.completedAt && t.completedAt.slice(0, 10) <= t.deadline).length;
-      const reviewsGiven = s.reviews.filter(r => r.reviewerId === userId && tasks.some(t => t.id === r.taskId)).length;
-      const flags = attentionItems(s, s.assignments.find(a => a.id === assignmentId)?.teacherId || "").filter(i => i.projectId === project.id && i.memberId === userId).length;
-      rows.push({ team: project.name, topic: project.topic, studentId: s.users.find(u => u.id === userId)?.loginId || "", name: fullName(s, userId), completed: done.length, effortShare: `${Math.round(effort / totalEffort * 100)}%`, hours: hours.toFixed(1), firstTime: done.length ? `${Math.round(acceptedFirst / done.length * 100)}%` : "0%", onTime: done.length ? `${Math.round(onTime / done.length * 100)}%` : "0%", reviewsGiven, flags });
+      const mine = tasks.filter(task => task.assigneeId === userId);
+      const completed = mine.filter(task => task.status === "COMPLETED");
+      const onTime = completed.filter(task => task.completedAt && task.completedAt.slice(0, 10) <= task.deadline).length;
+      const reviewsGiven = s.reviews.filter(review => review.reviewerId === userId && tasks.some(task => task.id === review.taskId)).length;
+      const flags = attentionItems(s, s.assignments.find(assignment => assignment.id === assignmentId)?.teacherId || "").filter(item => item.projectId === project.id && item.memberId === userId).length;
+      rows.push({
+        team: project.name,
+        topic: project.topic,
+        studentId: s.users.find(person => person.id === userId)?.loginId || "",
+        name: fullName(s, userId),
+        assigned: mine.length,
+        completed: completed.length,
+        firstTime: completed.length ? `${Math.round(completed.filter(task => task.reviewRound === 1).length / completed.length * 100)}%` : "0%",
+        onTime: completed.length ? `${Math.round(onTime / completed.length * 100)}%` : "0%",
+        reviewsGiven,
+        flags
+      });
     }
   }
   return rows;
