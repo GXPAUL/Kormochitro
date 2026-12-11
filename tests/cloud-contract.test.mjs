@@ -224,3 +224,9 @@ test("mobile Storage policies qualify the object path instead of the team's name
   assert.match(mobileStorageMigration, /sub\.submitted_by::text = \(storage\.foldername\(storage\.objects\.name\)\)\[4\]/);
   assert.doesNotMatch(mobileStorageMigration, /storage\.foldername\(tm\.name\)/);
 });
+
+test("returning from the native file picker preserves the selected submission file", () => {
+  const focusHandler = app.slice(app.indexOf('window.addEventListener("focus"'));
+  assert.match(focusHandler, /const selectedFileInput = document\.querySelector\('input\[type="file"\]\[data-file-input\]'\)/);
+  assert.match(focusHandler, /if \(selectedFileInput\?\.files\?\.length\) return/);
+});
