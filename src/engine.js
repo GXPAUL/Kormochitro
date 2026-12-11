@@ -323,7 +323,7 @@ export function buildTaskParts(s, project, user, input) {
   if (preset.mode === "slides") {
     const slideCount = Number(input.slideCount);
     if (!Number.isInteger(slideCount) || slideCount < count || slideCount > 500) {
-      throw new Error(`Enter between ${count} and 500 slides so every member receives a range.`);
+      throw new Error(`Enter at least ${count} slides (maximum 500) so every member receives a range.`);
     }
     const base = Math.floor(slideCount / count);
     const remainder = slideCount % count;
