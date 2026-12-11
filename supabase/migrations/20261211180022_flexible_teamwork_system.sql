@@ -55,8 +55,12 @@ create policy handover_requests_select_team on public.task_handover_requests
       select 1 from public.tasks t
       where t.id = task_handover_requests.task_id
         and (
-          private.is_team_member(t.team_id)
-          or private.is_teacher_of_team(t.team_id)
+          exists (select 1 from public.team_members m where m.team_id=t.team_id and m.user_id=(select auth.uid()))
+          or exists (
+            select 1 from public.teams tm
+            join public.assignments a on a.id=tm.assignment_id
+            where tm.id=t.team_id and a.teacher_id=(select auth.uid())
+          )
         )
     )
   );
