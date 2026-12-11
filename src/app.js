@@ -304,7 +304,7 @@ function renderStudentTeam(s, user) {
     }
   }
   const ownTeams = projects.length ? projects.map(p => renderStudentTeamDetail(s, p, user)).join("") : empty("You haven't joined a team yet", "Enter the assignment code above, then join an existing team or create your own.");
-  return `${pageHeading("STUDENT WORKSPACE", "Your team space", "Join the assignment, tell your team what you can do, and build a fair plan together.")}${joinPanel}${lookup}<div class="section-heading"><div><h2>Your teams</h2><p>Team roles, declared skills and the shared task plan.</p></div></div>${ownTeams}`;
+  return `${pageHeading("STUDENT WORKSPACE", "Your team space", "Join an assignment and organize your team’s work.")}${joinPanel}${lookup}<div class="section-heading"><div><h2>Your teams</h2><p>Team roles, task ownership and project progress.</p></div></div>${ownTeams}`;
 }
 
 function renderStudentTeamDetail(s, project, user) {
