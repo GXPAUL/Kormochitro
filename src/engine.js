@@ -259,7 +259,8 @@ export function attentionItems(s, teacherId) {
       }
       if (task.status === "IN_PROGRESS") {
         const latest = s.audit.filter(entry => entry.taskId === task.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-        if (latest && now - new Date(latest.createdAt).getTime() > 3 * 86400000) {
+        const lastActivity = latest?.createdAt || task.submittedAt || task.createdAt;
+        if (lastActivity && now - new Date(lastActivity).getTime() > 3 * 86400000) {
           items.push({ projectId: project.id, memberId: task.assigneeId, team: project.name, level: "MEDIUM", type: "Stalled task", message: `No task activity for 3+ days: ${task.title}.` });
         }
       }
