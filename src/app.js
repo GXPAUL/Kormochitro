@@ -478,7 +478,7 @@ document.addEventListener("click", async event => {
         render();
       }
       toast("Tasks distributed across the team.");
-    } else if (action === "filter-tasks") {    } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
+    } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
     else if (action === "view-student-record") {
       if (user.role !== "TEACHER") throw new Error("Only teachers can open student records.");
@@ -548,7 +548,7 @@ document.addEventListener("change", event => {
   }
 });
 
-document.addEventListener("submit"});
+
 
 document.addEventListener("submit", async event => {
   const form = event.target.closest("form[data-form]");
