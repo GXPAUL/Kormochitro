@@ -338,7 +338,8 @@ function renderProgress(s, user) {
     : "";
   const submitPanel = chosen.status === "IN_REVIEW"
     ? `<section class="panel submit-panel"><div class="section-heading"><div><h2>Submitted</h2><p>Your work is with your teammates for review. You can submit another version after changes are requested.</p></div>${badge("In review", "warning")}</div></section>`
-    : `<section class="panel submit-panel"><div class="section-heading"><div><h2>${chosen.reviewRound ? "Submit a revised version" : "Submit your work"}</h2><p>Upload a document or paste a web link. You can add both and include a short note.</p></div></div><form data-form="submit-task" class="submission-form" enctype="multipart/form-data"><input type="hidden" name="taskId" value="${chosen.id}"><label>Document or presentation <span class="muted tiny">PDF, DOC/DOCX, PPT/PPTX, ODT or ODP · max 20 MB</span><input name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.odt,.odp" ${isCloudMode() ? "" : "disabled"}></label><label>Web link <span class="muted tiny">Optional when a file is attached</span><input name="webUrl" type="url" placeholder="https://drive.google.com/..."></label><label>Submission note <span class="muted tiny">Optional</span><textarea name="note" rows="2" maxlength="2000" placeholder="What should your reviewers look at?"></textarea></label>${isCloudMode() ? "" : `<p class="muted tiny">Local demo mode supports link submissions only. Sign in to the connected workspace to upload files.</p>`}<button class="primary-btn" type="submit">Submit for review <span>→</span></button></form></section>`;
+    : `<section class="panel submit-panel"><div class="section-heading"><div><h2>${chosen.reviewRound ? "Submit a revised version" : "Submit your work"}</h2><p>Upload a document or paste a web link. You can add both and include a short note.</p></div></div><form data-form="submit-task" class="submission-form" enctype="multipart/form-data"><input type="hidden" name="taskId" value="${chosen.id}"><label>Document or presentation <span class="muted tiny">PDF, DOC/DOCX, PPT/PPTX, ODT or ODP · max 20 MB. Choose from your phone's Files app.</span><input name="file" type="file" data-file-input>
+<span class="file-selection-status" data-file-status aria-live="polite">No file selected</span></label><label>Web link <span class="muted tiny">Optional when a file is attached</span><input name="webUrl" type="url" placeholder="https://drive.google.com/..."></label><label>Submission note <span class="muted tiny">Optional</span><textarea name="note" rows="2" maxlength="2000" placeholder="What should your reviewers look at?"></textarea></label>${isCloudMode() ? "" : `<p class="muted tiny">Demo mode only supports web links. Sign in with your Student ID/email and confirm the header says CONNECTED to upload a document.</p>`}<button class="primary-btn" type="submit">Submit for review <span>→</span></button></form></section>`;
   return `${pageHeading("STUDENT WORKSPACE", "Submit work", "Pick an assigned task, attach your work and send it for review.")}<div class="progress-layout"><section class="panel task-picker-panel"><div class="eyebrow">YOUR ASSIGNED TASKS</div>${tasks.map(t => `<button class="task-pick ${t.id === chosen.id ? "active" : ""}" data-action="pick-task" data-id="${t.id}"><b>${esc(t.title)}</b><small>${esc(projectForTask(s, t)?.name || "Team")} · ${fmtDate(t.deadline)}</small>${badge(statusLabel(t.status), statusClass(t.status).replace("status-", ""))}</button>`).join("")}</section><div class="progress-main"><section class="panel selected-task-panel"><div class="task-type-line">${badge(chosen.taskType, "indigo")} ${badge(`${chosen.effortPoints} effort points`, "neutral")}</div><h2>${esc(chosen.title)}</h2><p>${esc(chosen.description)}</p><div class="selected-task-meta"><span>Deadline <b>${fmtDate(chosen.deadline)}</b></span><span>Team <b>${esc(projectForTask(s, chosen)?.name || "—")}</b></span></div></section>${feedback}${priorEvidence}${submitPanel}</div></div>`;
 }
 
@@ -489,6 +490,20 @@ document.addEventListener("click", async event => {
 
 document.addEventListener("change", event => {
   const field = event.target;
+  if (field.type === "file" && field.hasAttribute("data-file-input")) {
+    const file = field.files && field.files[0];
+    const status = field.parentElement.querySelector("[data-file-status]");
+    if (status) {
+      if (!file) status.textContent = "No file selected";
+      else {
+        const size = file.size < 1024 * 1024
+          ? Math.max(1, Math.round(file.size / 1024)) + " KB"
+          : (file.size / (1024 * 1024)).toFixed(1) + " MB";
+        status.textContent = file.name + " · " + size;
+      }
+    }
+    return;
+  }
   if (field.dataset.change === "assignment-select") {
     ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
   } else if (field.dataset.change === "team-select") {

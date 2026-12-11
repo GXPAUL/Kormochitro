@@ -42,6 +42,7 @@ The local demo remains available from the sign-in screen. It uses fictional samp
 - Database migration 001: `supabase/migrations/202612080001_connected_mvp.sql`
 - Database migration 002: `supabase/migrations/202612090001_roster_import.sql`
 - Database migration 003: `supabase/migrations/20261209192943_submission_storage.sql`
+- Database migration 004: `supabase/migrations/20261211162009_mobile_storage_path_policies.sql`
 - Student-ID login Edge Function: `supabase/functions/login-by-id/index.ts`
 - Setup steps and connected smoke tests: `SUPABASE_SETUP.md`
 
