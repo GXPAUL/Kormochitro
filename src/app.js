@@ -451,7 +451,36 @@ document.addEventListener("click", async event => {
       } else {
         joinTeam(s, user, project); updateState(() => {}); ui.joinAssignmentId = ""; render(); toast(`You joined ${project.name}.`);
       }
+    } else if (action === "reshuffle-task-preview") {
+      const preview = ui.taskPreview;
+      if (!preview || preview.projectId !== button.dataset.id) throw new Error("Task preview not found.");
+      const project = s.projects.find(item => item.id === preview.projectId);
+      ui.taskPreview.tasks = buildTaskParts(s, project, user, preview.input);
+      render();
+    } else if (action === "cancel-task-preview") {
+      ui.taskPreview = null;
+      render();
+    } else if (action === "confirm-task-preview") {
+      const preview = ui.taskPreview;
+      if (!preview || preview.projectId !== button.dataset.id) throw new Error("Task preview not found.");
+      const project = s.projects.find(item => item.id === preview.projectId);
+      const owners = preview.tasks.map(task => task.assigneeId);
+      if (owners.length !== project.memberIds.length || new Set(owners).size !== project.memberIds.length || project.memberIds.some(id => !owners.includes(id))) {
+        throw new Error("Each team member must receive exactly one part. Correct the owners or reshuffle.");
+      }
+      if (isCloudMode()) {
+        await createCloudTaskParts(project.id, preview.tasks);
+        ui.taskPreview = null;
+        await refreshConnectedWorkspace();
+        render();
+      } else {
+        updateState(state => state.tasks.push(...preview.tasks));
+        ui.taskPreview = null;
+        render();
+      }
+      toast("Tasks distributed across the team.");
     } else if (action === "generate-plan") {
+
       const project = s.projects.find(p => p.id === button.dataset.id);
       if (isCloudMode()) {
         const draft = structuredClone(s);
@@ -532,7 +561,23 @@ document.addEventListener("change", event => {
     }
     return;
   }
-  if (field.dataset.change === "assignment-select") {
+  if (field.dataset.change === "preview-assignee") {
+    const preview = ui.taskPreview;
+    const index = Number(field.dataset.index);
+    if (preview && preview.tasks[index]) {
+      preview.tasks[index].assigneeId = field.value;
+      render();
+    }
+  } else if (field.dataset.change === "task-preset") {
+    const preset = TASK_PRESETS[field.value];
+    const form = field.closest("form");
+    const slides = form?.querySelector('[data-preset-panel="slides"]');
+    const topics = form?.querySelector('[data-preset-panel="topics"]');
+    const hint = form?.querySelector("[data-preset-hint]");
+    if (slides) slides.hidden = preset?.mode !== "slides";
+    if (topics) topics.hidden = preset?.mode === "slides";
+    if (hint && preset) hint.textContent = preset.hint;
+  } else if (field.dataset.change === "assignment-select") {
     ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
   } else if (field.dataset.change === "team-select") {
     ui.selectedTeamId = field.value; render();
@@ -540,6 +585,8 @@ document.addEventListener("change", event => {
     ui.selectedStudentId = field.value; render();
   }
 });
+
+document.addEventListener("submit"});
 
 document.addEventListener("submit", async event => {
   const form = event.target.closest("form[data-form]");
@@ -620,28 +667,34 @@ document.addEventListener("submit", async event => {
         });
         render(); toast("Your declared skills have been saved.");
       }
-    } else if (type === "extra-task") {
-      const project = s.projects.find(p => p.id === data.get("projectId"));
-      if (project.createdBy !== user.id) throw new Error("Only the team lead can add an extra task.");
+    } else if (type === "create-task") {
+      const project = s.projects.find(item => item.id === data.get("projectId"));
+      if (!project || project.createdBy !== user.id) throw new Error("Only the team lead can distribute team tasks.");
+      const input = {
+        preset: data.get("preset"),
+        title: data.get("title"),
+        description: data.get("description"),
+        scope: data.get("scope"),
+        slideCount: data.get("slideCount"),
+        deadline: data.get("deadline")
+      };
+      ui.taskPreview = { projectId: project.id, input, tasks: buildTaskParts(s, project, user, input) };
+      render();
+    } else if (type === "reassign-task") {
+      const task = s.tasks.find(item => item.id === data.get("taskId"));
+      if (!task) throw new Error("Task not found.");
+      const newOwner = data.get("newAssigneeId");
+      const reason = data.get("reason") || "";
       if (isCloudMode()) {
-        const draft = structuredClone(s);
-        const task = { id: uid("task"), projectId: project.id, title: String(data.get("title")).trim(), description: "Extra task added by the team lead.", taskType: data.get("taskType"), effortPoints: Number(data.get("effort")), deadline: data.get("deadline"), assigneeId: null, status: "PENDING", reviewRound: 0, assignReason: "Extra task — awaiting assignment", submittedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
-        draft.tasks.push(task); autoAssign(draft, project.id, null);
-        await addCloudTask(project.id, draft.tasks.find(t => t.id === task.id));
-        await refreshConnectedWorkspace(); render(); toast("Extra task added and assigned.");
+        await reassignCloudTask(task.id, newOwner, reason);
+        await refreshConnectedWorkspace();
+        render();
       } else {
-        const task = { id: uid("task"), projectId: project.id, title: String(data.get("title")).trim(), description: "Extra task added by the team lead.", taskType: data.get("taskType"), effortPoints: Number(data.get("effort")), deadline: data.get("deadline"), assigneeId: null, status: "PENDING", reviewRound: 0, assignReason: "Extra task — awaiting assignment", submittedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" };
-        updateState(state => { state.tasks.push(task); autoAssign(state, project.id, null); });
-        render(); toast("Extra task added and assigned.");
+        updateState(state => reassignTask(state, state.tasks.find(item => item.id === task.id), user, newOwner, reason));
+        render();
       }
-    } else if (type === "log-progress") {
-      if (isCloudMode()) {
-        await logCloudProgress(data.get("taskId"), data.get("hours"), data.get("note"));
-        ui.selectedTask = data.get("taskId"); await refreshConnectedWorkspace(); render(); toast("Progress update saved.");
-      } else {
-        updateState(state => logProgress(state, state.tasks.find(t => t.id === data.get("taskId")), user, data.get("hours"), data.get("note")));
-        ui.selectedTask = data.get("taskId"); render(); toast("Progress update saved.");
-      }
+      toast("Task reassigned. Existing submissions and history remain attached.");
+    } else if (type === "submit-task") {
     } else if (type === "submit-task") {
       const task = s.tasks.find(t => t.id === data.get("taskId"));
       const fileValue = data.get("file");
