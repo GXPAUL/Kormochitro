@@ -2,14 +2,14 @@ import { TASK_TYPES, TASK_PRESETS, TEMPLATE_LABELS } from "./data.js";
 import { parseRosterCsv } from "./roster.js";
 import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
 import { supabase } from "./supabase-client.js";
-import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, saveCloudSkills, createCloudTaskPlan, rebalanceCloudPlan, releaseCloudTask, addCloudTask, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, createCloudTaskParts, reassignCloudTask } from "./cloud.js";
+import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, createCloudTaskParts, reassignCloudTask } from "./cloud.js";
 import {
   todayISO, nowISO, addDays, fmtDate, fmtDateTime, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
-  joinTeam, generatePlan, rebalancePlan, autoAssign, effortShare, releaseTask, logProgress, submitTask,
+  joinTeam, submitTask,
   reviewQueue, castVote, teacherDecision, attentionItems, portfolioForUser, teamCompletion,
   tasksForProject, assignmentForProject, membersForProject, projectForTask, taskVotes, memberTaskLoad, buildTaskParts, reassignTask,
-  progressForTask, reportRows
+  reportRows
 } from "./engine.js";
 
 const app = document.querySelector("#app");
@@ -19,7 +19,6 @@ const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&am
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
 const statusLabel = status => ({ PENDING: "Pending", IN_PROGRESS: "In progress", IN_REVIEW: "In review", COMPLETED: "Completed" }[status] || status);
 const statusClass = status => `status-${String(status || "pending").toLowerCase()}`;
-const formatHours = n => `${Number(n || 0).toFixed(Number(n || 0) % 1 ? 1 : 0)}h`;
 const safeHttpUrl = value => {
   try {
     const parsed = new URL(String(value || ""));
@@ -479,44 +478,7 @@ document.addEventListener("click", async event => {
         render();
       }
       toast("Tasks distributed across the team.");
-    } else if (action === "generate-plan") {
-
-      const project = s.projects.find(p => p.id === button.dataset.id);
-      if (isCloudMode()) {
-        const draft = structuredClone(s);
-        const draftProject = draft.projects.find(p => p.id === project.id);
-        generatePlan(draft, draftProject, user);
-        const newTasks = draft.tasks.filter(t => !s.tasks.some(old => old.id === t.id));
-        await createCloudTaskPlan(project.id, newTasks);
-        await refreshConnectedWorkspace(); render(); toast("The shared plan has been generated and assigned.");
-      } else {
-        updateState(state => generatePlan(state, project, user)); render(); toast("The plan is generated and assigned.");
-      }
-    } else if (action === "rebalance") {
-      const project = s.projects.find(p => p.id === button.dataset.id);
-      if (isCloudMode()) {
-        const draft = structuredClone(s);
-        const draftProject = draft.projects.find(p => p.id === project.id);
-        rebalancePlan(draft, draftProject, user);
-        const pending = draft.tasks.filter(t => t.projectId === project.id && t.status === "PENDING");
-        await rebalanceCloudPlan(project.id, pending);
-        await refreshConnectedWorkspace(); render(); toast("Pending tasks have been re-balanced across the team.");
-      } else {
-        updateState(state => rebalancePlan(state, project, user)); render(); toast("Pending tasks have been re-balanced.");
-      }
-    } else if (action === "release-task") {
-      const task = s.tasks.find(t => t.id === button.dataset.id);
-      if (isCloudMode()) {
-        const draft = structuredClone(s);
-        const draftTask = draft.tasks.find(t => t.id === task.id);
-        releaseTask(draft, draftTask, user);
-        const changedTask = draft.tasks.find(t => t.id === task.id);
-        await releaseCloudTask(task.id, changedTask.assigneeId, changedTask.assignReason);
-        await refreshConnectedWorkspace(); render(); toast("Task released and reassigned.");
-      } else {
-        updateState(state => releaseTask(state, state.tasks.find(t => t.id === task.id), user)); render(); toast("Task released and reassigned.");
-      }
-    } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
+    } else if (action === "filter-tasks") {    } else if (action === "filter-tasks") { ui.statusFilter = button.dataset.value; render(); }
     else if (action === "pick-task") { ui.selectedTask = button.dataset.id; render(); }
     else if (action === "view-student-record") {
       if (user.role !== "TEACHER") throw new Error("Only teachers can open student records.");
@@ -652,20 +614,6 @@ document.addEventListener("submit", async event => {
         const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
         updateState(state => createTeam(state, user, assignment, data.get("name"), data.get("topic")));
         ui.joinAssignmentId = ""; render(); toast("Your team space has been created.");
-      }
-    } else if (type === "save-skills") {
-      const projectId = data.get("projectId");
-      const checked = [...form.querySelectorAll("input[name='skills']:checked")].map(x => x.value);
-      if (isCloudMode()) {
-        await saveCloudSkills(projectId, user.id, checked);
-        await refreshConnectedWorkspace(); render(); toast("Your declared skills have been saved.");
-      } else {
-        updateState(state => {
-          const project = state.projects.find(p => p.id === projectId);
-          if (!project.memberIds.includes(user.id)) throw new Error("You are not a member of this team.");
-          project.skills[user.id] = checked;
-        });
-        render(); toast("Your declared skills have been saved.");
       }
     } else if (type === "create-task") {
       const project = s.projects.find(item => item.id === data.get("projectId"));
