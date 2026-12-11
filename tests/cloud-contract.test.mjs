@@ -225,8 +225,14 @@ test("mobile Storage policies qualify the object path instead of the team's name
   assert.doesNotMatch(mobileStorageMigration, /storage\.foldername\(tm\.name\)/);
 });
 
-test("returning from the native file picker preserves the selected submission file", () => {
+test("returning from the native file picker never redraws an open submission form", () => {
   const focusHandler = app.slice(app.indexOf('window.addEventListener("focus"'));
-  assert.match(focusHandler, /const selectedFileInput = document\.querySelector\('input\[type="file"\]\[data-file-input\]'\)/);
-  assert.match(focusHandler, /if \(selectedFileInput\?\.files\?\.length\) return/);
+  assert.match(focusHandler, /if \(document\.querySelector\('form\[data-form="submit-task"\]'\)\) return/);
+  assert.doesNotMatch(focusHandler, /selectedFileInput/);
+  assert.match(focusHandler, /await refreshConnectedWorkspace\(\); render\(\)/);
+});
+
+test("submission UI explains that selecting a file attaches it until submit is pressed", () => {
+  assert.match(app, /Choose a file, then press Submit for review to upload it/);
+  assert.match(app, /ready when you press Submit for review/);
 });
