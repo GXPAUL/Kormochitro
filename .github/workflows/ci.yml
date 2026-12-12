@@ -2,7 +2,7 @@ name: Kormochitro checks
 
 on:
   push:
-    branches: [main, "release/**"]
+    branches: [main, "release/**", "ui-development"]
   pull_request:
     branches: [main]
 
@@ -19,7 +19,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install dependencies
+        run: npm install
       - name: Check JavaScript syntax
         run: npm run check
       - name: Run engine and task-distribution tests
         run: npm test
+      - name: Build the Material UI app
+        run: npm run build
