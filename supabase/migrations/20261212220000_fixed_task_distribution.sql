@@ -10,6 +10,8 @@ create table if not exists public.task_distribution_template_parents (
   unique (template_key, display_order)
 );
 
+alter table public.task_distribution_template_parents enable row level security;
+
 create table if not exists public.task_distribution_template_items (
   template_key text not null,
   parent_code text not null,
@@ -22,6 +24,8 @@ create table if not exists public.task_distribution_template_items (
   foreign key (template_key, parent_code)
     references public.task_distribution_template_parents(template_key, parent_code) on delete cascade
 );
+
+alter table public.task_distribution_template_items enable row level security;
 
 insert into public.task_distribution_template_parents (template_key,team_size,parent_code,title,display_order) values
 ('A',3,'A1','Planning & System Design',1),
