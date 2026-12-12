@@ -31,7 +31,7 @@ jobs:
       - name: Package Windows-friendly project ZIP
         run: |
           mkdir -p package
-          cp index.html .nojekyll package.json README.md CORE_SPEC.md DEPLOYMENT.md FINAL_HANDOFF.md PROJECT_MAP.md SESSION_HANDOFF.md "RUN WITHOUT VS CODE.txt" "Start Kormochitro.bat" package/
+          cp index.html .nojekyll package.json README.md CORE_SPEC.md DEPLOYMENT.md FINAL_HANDOFF.md PROJECT_MAP.md SESSION_HANDOFF.md RUN_WITHOUT_VSCODE.txt start-kormochitro.bat package/
           cp -R assets src supabase tests dist package/
           cd package
           zip -qr ../Kormochitro-ui-development.zip .
