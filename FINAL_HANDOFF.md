@@ -1,60 +1,56 @@
-# Kormochitro v0.6.0 — Final connected acceptance
+# Kormochitro v0.7.0 — Fixed task distribution acceptance
 
-**Live app:** https://gxpaul.github.io/Kormochitro/  
+**Live app:** https://gxpaul.github.io/Kormochitro/
 **Repository:** https://github.com/GXPAUL/Kormochitro
 
-## Already completed
-- [x] Flexible teamwork migration applied to Supabase as `20261211180022_flexible_teamwork_system`.
-- [x] Private recipient-scoped notifications table and RLS policies created.
-- [x] Handover request table, owner request RPC, team-lead transfer RPC and audit history created.
-- [x] Realtime publication includes notifications.
-- [x] Flexible task RPC accepts an optional owner and stores expected result.
-- [x] Existing private submission bucket and submission version history remain in place.
+## Before testing
 
-## Connected acceptance run
+- [ ] Apply `supabase/migrations/20261212220000_fixed_task_distribution.sql` in the connected Supabase SQL editor.
+- [ ] Verify the migration completes successfully.
+- [ ] Deploy the GitHub Pages update after the main-branch commit is published.
 
-Use separate browser profiles for **Teacher**, **Student A** (team lead) and **Student B**.
+## Connected acceptance
 
-### 1. Team and task board
-- [ ] Teacher creates an assignment; Student A creates a team; Student B joins.
-- [ ] Student A creates two or more different tasks matching the actual course work (not a generated template).
-- [ ] Create one task assigned to Student A and one left unassigned.
-- [ ] Set expected result and deadline; verify both appear on the task board.
-- [ ] Student B and Student A see the same board and current owner.
-- [ ] Assign the previously unassigned task to Student B.
+Use separate browser profiles for the team lead, other students and a teacher.
 
-### 2. Task progress and handover
-- [ ] Both students see the team completion bar and their own accepted-task progress.
-- [ ] Student A requests a handover for an active task with a reason.
-- [ ] The team lead receives a notification and transfers it to Student B.
-- [ ] Student B sees the new ownership; instructions, status and submission/review history stay attached.
-- [ ] Teacher sees the updated team and task information.
+### 1. Template selection
 
-### 3. Submission and shared resources
-- [ ] Student B submits a supported document or web link.
-- [ ] Student A receives a notification and reviews the submission.
-- [ ] A revision request includes feedback; the student can submit a revised version.
-- [ ] After acceptance, the latest accepted version appears in Resources.
-- [ ] The resource link opens for team members and the teacher; it is not publicly exposed.
-- [ ] Earlier revision rounds remain available in task submission history but are not shown as the accepted resource.
+- [ ] Create a new team with exactly 3 members. Confirm Template A is offered.
+- [ ] Create a new team with exactly 4 members. Confirm Template B is offered.
+- [ ] Create a new team with exactly 5 members. Confirm Template C is offered.
+- [ ] Confirm a team with fewer than 3 or more than 5 members cannot generate a distribution.
 
-### 4. Notifications
-- [ ] Assignment/task ownership notification reaches the affected student.
-- [ ] Handover request reaches the lead; the new owner receives the transfer notification.
-- [ ] Submission creates review notifications for eligible teammates and a notice for the teacher.
-- [ ] Review feedback reaches the submitter.
-- [ ] Acceptance notifies team members and teacher.
-- [ ] Notification unread count updates; opening a notice marks it read; Mark all as read works.
-- [ ] Leave a session open in a second browser and verify an incoming event appears without manual refresh.
+### 2. Allocation
 
-### 5. Teacher and access check
-- [ ] Teacher can see team progress, assignments, submissions, reviews and audit history.
-- [ ] Teacher can make a documented accept/return decision only after evidence is submitted.
-- [ ] Existing CSV report still works and has no hour or effort-score columns.
-- [ ] Students cannot read unrelated teams' submissions or notifications.
+- [ ] As the team lead, generate the distribution once.
+- [ ] Confirm every member receives exactly one parent task.
+- [ ] Confirm each parent task keeps all its individual tasks together.
+- [ ] Confirm Template A gives 3 child tasks and 30 points per member.
+- [ ] Confirm Template B gives 2 child tasks and 20 points per member.
+- [ ] Confirm Template C gives 2 child tasks and 20 points per member.
+- [ ] Confirm all child tasks are worth 10 points.
+- [ ] Confirm the generated parent-task order is randomized.
 
-## Sign-off
-Sections 1–5 should pass with separate connected accounts before calling the prototype fully accepted. If a check fails, record the account role, screen, action and exact error. Do not reset real production data to hide a failed check.
+### 3. Persistence and permissions
 
-## Explicitly not included
-Email/push notification delivery, AI-generated task breakdowns and multi-owner tasks are outside v0.6.
+- [ ] Refresh the team lead's browser. Confirm assignments do not change.
+- [ ] Sign out and back in as another student. Confirm the same parent allocation is visible.
+- [ ] Confirm a non-lead cannot generate the allocation by calling the UI or RPC.
+- [ ] Attempt to join the team after allocation. Confirm membership is rejected.
+- [ ] Submit a task, complete a peer review and confirm the existing task lifecycle still works.
+- [ ] Confirm teacher Monitor displays the same parent-task allocation and task statuses.
+
+### 4. Regression
+
+- [ ] Existing teams and submissions remain intact.
+- [ ] Notifications and Resources still load.
+- [ ] Teacher reports and CSV export still work.
+- [ ] Existing workflow teams with tasks are not overwritten by generation.
+
+## Important
+
+A successful automated test run does not replace the connected multi-account acceptance checks above. Do not call the release fully accepted until these checks pass.
+
+## Not included
+
+Parent-task swapping, AI-generated tasks, AI allocation, skill-based assignment and email/push notifications are not part of this release.
