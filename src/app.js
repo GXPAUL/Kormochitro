@@ -5,7 +5,7 @@ import { loadState, getState, updateState, resetState, setSessionUser, getCurren
 import { supabase } from "./supabase-client.js";
 import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, reassignCloudTask, createCloudFlexibleTask, requestCloudHandover, resolveCloudHandover, markCloudNotificationRead, markAllCloudNotificationsRead, generateCloudTaskDistribution } from "./cloud.js";
 import {
-  todayISO, nowISO, addDays, fmtDate, fmtDateTime, fullName, shortName,
+  todayISO, nowISO, addDays, daysBetween, fmtDate, fmtDateTime, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
   joinTeam, submitTask,
   reviewQueue, castVote, teacherDecision, attentionItems, portfolioForUser, teamCompletion,
@@ -26,6 +26,19 @@ const safeHttpUrl = value => {
     return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : "";
   } catch { return ""; }
 };
+
+function deadlineChip(dateValue) {
+  if (!dateValue) return "";
+  const days = daysBetween(todayISO(), dateValue);
+  if (!Number.isFinite(days)) return "";
+  const tone = days < 0 ? "overdue" : days <= 2 ? "urgent" : days <= 7 ? "soon" : "normal";
+  const remaining = days < 0
+    ? Math.abs(days) + " day" + (Math.abs(days) === 1 ? "" : "s") + " overdue"
+    : days === 0 ? "Due today"
+    : days === 1 ? "1 day left"
+    : days + " days left";
+  return '<span class="deadline-chip ' + tone + '"><span class="deadline-chip-label">Deadline ' + esc(fmtDate(dateValue)) + '</span><strong>' + remaining + '</strong></span>';
+}
 function renderSubmissionEntry(s, entry) {
   const file = entry.signedUrl
     ? `<a href="${esc(entry.signedUrl)}" target="_blank" rel="noopener noreferrer">${esc(entry.fileName || "Open uploaded file")} ↗</a>`
@@ -406,6 +419,14 @@ function renderStudentTeamDetail(s, project, user) {
     ["In review", tasks.filter(t => t.status === "IN_REVIEW").length, "in-review"],
     ["Not started", tasks.filter(t => t.status === "PENDING").length, "pending"]
   ];
+  const statusSegments = tasks.length
+    ? statusCounts.filter(row => row[1] > 0).map(row =>
+        '<span class="status-progress-segment ' + row[2] + '" style="width:' + (row[1] / tasks.length * 100).toFixed(2) + '%" title="' + row[0] + ': ' + row[1] + '"></span>'
+      ).join("")
+    : '<span class="status-progress-empty">No tasks to track yet</span>';
+  const statusLegend = statusCounts.map(row =>
+    '<span class="status-count-item ' + row[2] + '"><i aria-hidden="true"></i><span>' + row[0] + '</span><b>' + row[1] + '</b></span>'
+  ).join("");
   const memberBars = loads.map(load => {
     const person = userById(s, load.userId);
     const percent = load.assigned ? Math.round(load.completed / load.assigned * 100) : 0;
@@ -432,7 +453,7 @@ function renderStudentTeamDetail(s, project, user) {
       if (!task) return "";
       return '<div class="handover-request-row"><div><b>' + esc(task.title) + '</b><small>Requested by ' + esc(fullName(s, request.requestedBy)) + ' · ' + fmtDateTime(request.createdAt) + '</small><p>' + esc(request.reason) + '</p></div><form data-form="resolve-handover"><input type="hidden" name="requestId" value="' + request.id + '"><select name="newAssigneeId" required>' + project.memberIds.filter(id => id !== task.assigneeId).map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select><input name="note" maxlength="240" placeholder="Handover note"><button class="primary-btn" type="submit">Transfer task</button></form></div>';
     }).join("") + '</section>' : '';
-  return '<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">' + esc(assignment?.courseName || "ASSIGNMENT") + '</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · ' + project.memberIds.length + '/' + (assignment?.maxTeamSize || "—") + ' members · Deadline ' + fmtDate(assignment?.deadline) + '</p></div>' + badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral") + '</div><section class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">TEAM COMPLETION</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(t => t.status === "COMPLETED").length + ' of ' + tasks.length + ' tasks accepted</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div><div class="status-counts">' + statusCounts.map(row => '<span><i class="' + row[2] + '"></i>' + row[0] + ' <b>' + row[1] + '</b></span>').join("") + '</div></section><div class="section-heading compact-heading"><div><h3>Individual progress</h3><p>Accepted tasks compared with each member’s assigned work.</p></div></div><div class="member-progress-list">' + memberBars + '</div>' + taskForm + (allocation ? '' : handoverPanel) + (allocation ? '' : '<div class="section-heading table-heading"><div><h3>Team task board</h3><p>Build the task list around the course. Owners can change as the work changes.</p></div>' + (tasks.length ? badge(tasks.length + ' tasks', "neutral") : '') + '</div>') + (allocation ? renderTaskDistributionPanel(s, project, user, tasks) : tasks.length ? taskRows : renderTaskDistributionPanel(s, project, user, tasks)) + '</section>'; 
+  return '<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">' + esc(assignment?.courseName || "ASSIGNMENT") + '</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · ' + project.memberIds.length + '/' + (assignment?.maxTeamSize || "—") + ' members</p>' + deadlineChip(assignment?.deadline) + '</div>' + badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral") + '</div><section class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">TEAM COMPLETION</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(t => t.status === "COMPLETED").length + ' of ' + tasks.length + ' tasks accepted</span></div><div class="status-progress-bar" role="img" aria-label="' + esc(statusCounts.map(row => row[0] + ": " + row[1]).join(", ")) + '">' + statusSegments + '</div><div class="status-counts">' + statusLegend + '</div></section><div class="section-heading compact-heading"><div><h3>Individual progress</h3><p>Accepted tasks compared with each member’s assigned work.</p></div></div><div class="member-progress-list">' + memberBars + '</div>' + taskForm + (allocation ? '' : handoverPanel) + (allocation ? '' : '<div class="section-heading table-heading"><div><h3>Team task board</h3><p>Build the task list around the course. Owners can change as the work changes.</p></div>' + (tasks.length ? badge(tasks.length + ' tasks', "neutral") : '') + '</div>') + (allocation ? renderTaskDistributionPanel(s, project, user, tasks) : tasks.length ? taskRows : renderTaskDistributionPanel(s, project, user, tasks)) + '</section>'; 
 }
 
 function renderStudentTasks(s, user) {
