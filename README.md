@@ -1,35 +1,40 @@
-# Kormochitro · v0.6.0
+# Kormochitro · v0.7.0
 
-Kormochitro is a lightweight student teamwork workspace for assignments, flexible task planning, evidence submission, peer review, teacher oversight and shared accepted resources.
+Kormochitro is a lightweight student teamwork workspace for assignments, fixed task distribution, evidence submission, peer review, teacher oversight and shared accepted resources.
 
 **Live app:** https://gxpaul.github.io/Kormochitro/
+**Repository:** https://github.com/GXPAUL/Kormochitro
 
-## v0.6 — Decluttered core + flexible teamwork
+## v0.7 — Fixed parent-task distribution
 
-- Teams create tasks around the real requirements of each course and assignment. There is no fixed course template or automatic one-task-per-member split.
-- Team leads can create any number of tasks, describe the expected result, choose a deadline, assign an owner or leave the task unassigned.
-- The team decides how work is divided. Progress is visible through individual and team accepted-task bars; the system does not score task difficulty or contribution.
-- A member can request a handover. The team lead can transfer active work to another member while preserving the task, instructions, evidence, review history and audit trail.
-- Student and teacher notifications are persistent, role-aware and update live while the app is open.
-- The Resources page collects the latest accepted submission for completed tasks. It reuses existing private uploads and links; it does not duplicate files.
-- Existing submission versioning, peer review, teacher decisions, roster import, reports and CSV export remain.
+- Teams of exactly 3, 4 or 5 members automatically use Template A, B or C.
+- Each predefined template contains one parent task per member. All individual tasks inside a parent stay together.
+- Each member receives exactly one complete parent task. Parent tasks are shuffled randomly; individual tasks are never distributed separately.
+- Every individual task is worth 10 workload points. Each member receives the same individual-task count and total points within their template.
+- The allocation is persisted in Supabase and remains unchanged after refresh or sign-in.
+- The task board displays each parent task, its owner, individual tasks, status and workload points.
+- Team membership is locked after generation so the saved one-parent-per-member allocation cannot become inconsistent.
+- Existing teams with tasks from the previous workflow are not overwritten; create a new empty team to use the fixed distribution.
 
-## What Kormochitro deliberately does not do
+## Existing workflow retained
 
-Students do not log hours. There are no effort points, contribution scores, skill bonuses, or automatic workload rankings. Old database fields remain only for backward compatibility and are not used in the active workflow.
+Submission versioning, private file storage, peer review, teacher decisions, notifications, shared accepted resources, roster import and reports remain part of the application.
 
-A notification centre and resource library are included in v0.6. Email/push delivery, AI task generation and multi-owner task completion remain out of scope.
+## Workload points
+
+Points represent the planned share defined by the template. They are not actual hours, performance scores or proof that each task requires identical effort.
 
 ## Project structure
 
-- `index.html` — application entry point
 - `src/app.js` — interface and event handling
-- `src/engine.js` — existing local rules and compatibility helpers
 - `src/cloud.js` — Supabase data adapter
-- `supabase/migrations/20261211180022_flexible_teamwork_system.sql` — flexible tasks, handovers, notifications and expected outcomes
-- `tests/` — engine and connected-contract tests
-- `CORE_SPEC.md` — current product specification
-- `FINAL_HANDOFF.md` — final connected acceptance checklist
+- `src/task-distribution.js` — predefined templates and demo allocator
+- `supabase/migrations/20261212220000_fixed_task_distribution.sql` — template data, saved allocations, workload points and generation RPC
+- `tests/task-distribution.test.mjs` — template and allocation tests
+
+## Apply the database migration
+
+Run `20261212220000_fixed_task_distribution.sql` in the connected Supabase SQL editor before testing the connected workflow.
 
 ## Local checks
 
@@ -38,4 +43,4 @@ npm test
 npm run check
 ```
 
-The migration for v0.6 is already applied to the connected Supabase project. Automated tests do not replace a connected student/teacher acceptance run.
+A connected test with separate student accounts is still required before calling the release fully accepted.
