@@ -1,93 +1,101 @@
-# Kormochitro Core Specification v3
+# Kormochitro Core Specification v4
 
-**Release:** v0.6.0 — Decluttered core + flexible teamwork
+**Release:** v0.7.0 — Fixed parent-task distribution
 
 ## Product purpose
 
-Kormochitro helps student teams organise course-specific work, make ownership visible, submit evidence, review one another's work and give teachers a clear view of project progress.
-
-It is not a time tracker, contribution-scoring system or automatic course-planning engine.
+Kormochitro helps student teams organise course assignments, distribute predefined work bundles, submit evidence, review one another's work and give teachers a clear view of progress.
 
 ## Core workflow
 
 1. A teacher creates an assignment brief with course, instructions and deadline.
 2. Students create or join a team.
-3. The team lead and members discuss what the assignment actually requires.
-4. The lead creates as many tasks as needed. Each task has a title, optional instructions, an expected result, a deadline, a category and an optional owner.
-5. Work can remain unassigned until the team decides who will take it.
-6. Members complete work and submit a file, web link or both.
-7. Teammates review evidence. A teacher can inspect submissions and make a documented decision.
-8. Accepted submissions become available in the team's Resources page.
-9. Students and teachers see completion through simple individual and team progress bars.
+3. The team lead starts task distribution after the team reaches a supported size.
+4. Kormochitro automatically selects the predefined template for the current team size.
+5. The system randomly assigns complete parent tasks, one to each member.
+6. Each parent task contains its predefined individual tasks. These remain together.
+7. Members complete their individual tasks and submit evidence through the existing workflow.
+8. Teammates review evidence. Teachers can inspect submissions and make documented decisions.
+9. Accepted submissions become available in the team's Resources page.
 
-## Task planning principles
+## Supported team sizes
 
-- There is no fixed task split and no assumption that every course or presentation is structured the same way.
-- The team decides how many tasks are needed and how they should be divided.
-- One accountable owner is supported per task. Other members can collaborate informally; multiple task owners are not required for the prototype.
-- Tasks can be created without an owner and assigned later.
-- Categories help organise the task board but do not determine who gets a task.
-- Expected results make “finished” clearer without introducing points or scoring.
-- The lead can reassign Pending or In progress tasks. Reassignment preserves the task's identity, status, evidence and review history.
+| Team members | Template |
+|---:|---|
+| 3 | A |
+| 4 | B |
+| 5 | C |
 
-## Handover and help
+Other team sizes cannot generate a distribution.
 
-- The current owner can request a handover for a Pending or In progress task and must provide a reason.
-- The team lead receives a notification and chooses another current member.
-- The transfer is recorded in the audit trail.
-- Task instructions, expected result, submissions, reviews and status remain attached.
-- A task cannot be handed over while it is in review or after acceptance.
+## Workload rules
 
-## Progress
+- Every individual task is worth 10 workload points.
+- Each member receives exactly one parent task.
+- All individual tasks belonging to a parent task remain assigned to that parent task's owner.
+- Every member receives the same number of individual tasks and the same total workload points within the selected template.
+- Points represent planned work share. They are not actual hours, performance scores or proof of identical task difficulty.
 
-- Team completion is accepted tasks divided by all tasks on that team's board.
-- Individual completion is accepted tasks divided by tasks assigned to that student.
-- Dashboards use progress bars and simple counts.
-- These measures describe tracked task completion only. They do not claim to measure difficulty, hours worked or the value of someone's contribution.
-- Tasks left unassigned appear on the team board and count toward the team's total, but not a member's individual assigned-work progress.
+## Predefined templates
 
-## Notifications
+### Template A — 3 members
 
-- Notifications are stored per recipient and can be marked read individually or all at once.
-- Task assignment and reassignment notify the affected owners.
-- New submissions notify teammates who can review and the assignment teacher.
-- Review decisions notify the submitting student.
-- Handover requests notify the team lead.
-- Accepted tasks notify team members and the teacher.
-- Realtime inserts refresh the notification centre while the app is open.
-- Email and push notifications are not included in this release.
+- A1 — Planning & System Design: Requirement Analysis & Problem Identification; System Architecture Design; UML Design.
+- A2 — Development & Implementation: Database Design & Management; Frontend / User Interface Development; Backend & Core Logic Development.
+- A3 — Testing & Project Finalization: Algorithm & Data Structure Implementation; Testing, Debugging & Validation; Technical Documentation & Project Report.
 
-## Shared resources
+Each member: 3 individual tasks, 30 points. Team total: 9 tasks, 90 points.
 
-- The Resources page is derived from accepted tasks and their latest submission round.
-- It links to the already stored private file or external URL.
-- The file is not copied or made public.
-- Team members and the relevant teacher can view the resources already available to them under existing submission access rules.
-- Earlier rejected/revision rounds remain in task history but are not presented as the accepted resource.
+### Template B — 4 members
 
-## Removed from active workflow
+- B1 — Planning & Architecture: Requirement Analysis & Problem Identification; System Architecture & UML Design.
+- B2 — Database & Backend: Database Design & Management; Backend & Core Logic Development.
+- B3 — Frontend & Algorithms: Frontend / User Interface Development; Algorithm & Data Structure Implementation.
+- B4 — Testing & Documentation: Testing, Debugging & Validation; Technical Documentation & Project Report.
 
-- Hour logging and hour totals.
-- Effort points, contribution scores and effort shares.
-- Skill-bonus-based allocation.
-- Automatic one-part-per-member task generation.
-- Automatic ranking or equal-workload claims.
+Each member: 2 individual tasks, 20 points. Team total: 8 tasks, 80 points.
 
-Legacy fields and historical rows are retained for compatibility; they do not drive v0.6 functionality.
+### Template C — 5 members
 
-## v0.6 acceptance checks
+- C1 — Planning & Requirements: Requirement Analysis & Problem Identification; Project Scope & Feasibility Analysis.
+- C2 — System Design: System Architecture Design; UML Design.
+- C3 — Development: Frontend / User Interface Development; Backend & Core Logic Development.
+- C4 — Database & Technical Implementation: Database Design & Management; Algorithm & Data Structure Implementation.
+- C5 — Quality & Finalization: Testing, Debugging & Validation; Technical Documentation & Project Report.
 
-1. A team lead can create multiple tasks for a course without following a preset or fixed task count.
-2. Tasks can be assigned immediately or left unassigned.
-3. Each task shows its instructions, expected result, owner, deadline and status.
-4. Task creation validates team-lead authority, current-member ownership and assignment deadline.
-5. A current owner can request a handover for active work with a reason.
-6. The team lead can transfer that work to a different current member.
-7. Handover preserves task status, evidence and review history and records an audit event.
-8. Progress bars update after accepted tasks and show team and individual completion.
-9. Notifications are recipient-scoped, persistent, markable as read and live-updating.
-10. Submission, review, handover, assignment and acceptance events notify the appropriate students/teacher.
-11. Latest accepted submission versions appear in Resources without copying files or weakening Storage privacy.
-12. Existing authentication, RLS, private uploads, peer reviews, teacher decisions and reports remain functional.
+Each member: 2 individual tasks, 20 points. Team total: 10 tasks, 100 points.
 
-Automated tests do not replace a connected multi-account acceptance run.
+## Random allocation and persistence
+
+1. Count current team members.
+2. Select Template A, B or C from the team size.
+3. Shuffle the parent-task list randomly.
+4. Assign one complete parent task to each member.
+5. Save the allocation, parent-task ownership and child tasks in Supabase.
+6. Display the saved allocation on student and teacher team views.
+
+Randomization occurs at parent-task level only. Refreshing, signing in again or reopening the team must not reassign work. The server-side operation is atomic and can only be initiated by the team lead. Repeated requests return the existing allocation instead of generating another one.
+
+Team membership is locked after distribution so the one-parent-per-member rule remains true. Parent-task swapping is not included.
+
+## Existing task data
+
+Existing tasks from the previous workflow are preserved. The fixed distribution cannot overwrite a team board that already contains tasks. Use a new empty team to generate a fixed distribution.
+
+## Scope boundary
+
+This release uses predefined task templates only. It does not generate tasks with AI, use skill profiles to assign work, distribute child tasks separately, or implement parent-task swapping.
+
+## Acceptance checks
+
+1. Teams of 3, 4 and 5 automatically select A, B and C respectively.
+2. Other team sizes are rejected.
+3. Every member receives exactly one parent task.
+4. Parent tasks and all child tasks remain together.
+5. Task counts and workload points match the template.
+6. The parent-task list is randomized.
+7. The saved allocation remains unchanged after refresh and subsequent sign-in.
+8. Duplicate generation does not create additional allocations or tasks.
+9. Students and the assignment teacher can view the saved allocation.
+10. New members cannot join a team after distribution.
+11. Existing submissions, reviews, teacher decisions, notifications, resources and reports continue to work.
