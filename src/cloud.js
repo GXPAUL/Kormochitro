@@ -55,6 +55,8 @@ function mapTask(row) {
     taskType: row.task_type,
     expectedResult: row.expected_result || "",
     effortPoints: row.effort_points,
+    workloadPoints: row.workload_points ?? 10,
+    parentTaskId: row.parent_task_id || null,
     deadline: row.deadline,
     assigneeId: row.assignee_id,
     status: row.status,
@@ -69,7 +71,7 @@ function mapTask(row) {
 }
 
 export async function loadCloudWorkspace(authUser) {
-  const [profile, profiles, assignments, teams, members, tasks, progress, submissions, reviews, audit, notifications, handoverRequests] = await Promise.all([
+  const [profile, profiles, assignments, teams, members, tasks, progress, submissions, reviews, audit, notifications, handoverRequests, distributions, distributionParents] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", authUser.id).single(),
     supabase.from("profiles").select("*"),
     supabase.from("assignments").select("*"),
@@ -81,7 +83,9 @@ export async function loadCloudWorkspace(authUser) {
     supabase.from("reviews").select("*"),
     supabase.from("audit_log").select("*"),
     supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
-    supabase.from("task_handover_requests").select("*").order("created_at", { ascending: false })
+    supabase.from("task_handover_requests").select("*").order("created_at", { ascending: false }),
+    supabase.from("task_distribution_allocations").select("*"),
+    supabase.from("task_distribution_parent_tasks").select("*").order("display_order", { ascending: true })
   ]);
 
   const profileRow = unwrap(profile);
@@ -96,6 +100,8 @@ export async function loadCloudWorkspace(authUser) {
     assignments: (unwrap(assignments) || []).map(mapAssignment),
     projects: teamRows.map(row => mapTeam(row, memberRows)),
     tasks: taskRows.map(mapTask),
+    taskDistributions: (unwrap(distributions) || []).map(row => ({ id: row.id, teamId: row.team_id, templateKey: row.template_key, teamSize: row.team_size, generatedBy: row.generated_by, createdAt: row.created_at })),
+    taskDistributionParents: (unwrap(distributionParents) || []).map(row => ({ id: row.id, allocationId: row.allocation_id, teamId: row.team_id, parentCode: row.parent_code, title: row.title, assigneeId: row.assignee_id, displayOrder: row.display_order, createdAt: row.created_at })),
     progress: (unwrap(progress) || []).map(row => ({
       id: row.id,
       taskId: row.task_id,
@@ -477,4 +483,9 @@ export async function importCloudRoster(assignmentId, students) {
     p_assignment_id: assignmentId,
     p_rows: rows
   }));
+}
+
+
+export async function generateCloudTaskDistribution(teamId) {
+  return unwrap(await supabase.rpc("generate_team_task_distribution", { p_team_id: teamId }));
 }
