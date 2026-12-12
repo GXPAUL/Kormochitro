@@ -138,5 +138,5 @@ export function createDemoState() {
     submittedBy: task.assigneeId, externalUrl: null, legacyReference: task.evidence,
     fileName: null, storagePath: null, mimeType: null, note: "", createdAt: task.submittedAt || task.createdAt
   }));
-  return { version: 1, users, assignments, projects, tasks, progress, submissions, reviews, audit, sessionUserId: null };
+  return { version: 1, users, assignments, projects, tasks, progress, submissions, reviews, audit, taskDistributions: [], taskDistributionParents: [], sessionUserId: null };
 }
