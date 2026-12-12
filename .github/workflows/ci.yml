@@ -27,3 +27,18 @@ jobs:
         run: npm test
       - name: Build the Material UI app
         run: npm run build
+
+      - name: Package Windows-friendly project ZIP
+        run: |
+          mkdir -p package
+          cp index.html .nojekyll package.json README.md CORE_SPEC.md DEPLOYMENT.md FINAL_HANDOFF.md PROJECT_MAP.md SESSION_HANDOFF.md "RUN WITHOUT VS CODE.txt" "Start Kormochitro.bat" package/
+          cp -R assets src supabase tests dist package/
+          cd package
+          zip -qr ../Kormochitro-ui-development.zip .
+      - name: Upload project ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: kormochitro-ui-development-zip
+          path: Kormochitro-ui-development.zip
+          if-no-files-found: error
+          retention-days: 7
