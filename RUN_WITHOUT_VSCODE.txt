@@ -1,0 +1,11 @@
+KORMOCHITRO — RUN WITHOUT VS CODE
+
+1. Extract the entire ZIP folder somewhere convenient, such as your Desktop.
+2. Make sure Node.js LTS is installed. The launcher opens the Node.js website if it is missing.
+3. Double-click "start-kormochitro.bat".
+4. On the first run, the launcher installs the app packages. Keep an internet connection for this step.
+5. Your browser will open Kormochitro at http://localhost:5173.
+6. Keep the command window open while using the app. Close it to stop the local server.
+
+You do not need VS Code or Python.
+Keep the whole extracted folder together; do not move individual files out of it.
