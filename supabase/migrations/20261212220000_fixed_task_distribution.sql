@@ -159,7 +159,7 @@ $$;
 revoke all on function private.prevent_membership_after_task_distribution() from public, anon, authenticated;
 drop trigger if exists team_members_lock_after_distribution on public.team_members;
 create trigger team_members_lock_after_distribution
-before insert or delete or update of team_id, user_id on public.team_members
+before insert or delete or update of team_id on public.team_members
 for each row execute function private.prevent_membership_after_task_distribution();
 
 create or replace function public.generate_team_task_distribution(p_team_id uuid)
