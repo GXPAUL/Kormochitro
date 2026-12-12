@@ -392,6 +392,7 @@ function renderStudentTeamDetail(s, project, user) {
   const assignment = assignmentForProject(s, project);
   const lead = project.createdBy === user.id;
   const tasks = tasksForProject(s, project.id).slice().sort((x, y) => x.deadline.localeCompare(y.deadline));
+  const allocation = (s.taskDistributions || []).find(item => item.teamId === project.id);
   const loads = memberTaskLoad(s, project);
   const completion = teamCompletion(s, project);
   const openRequests = (s.handoverRequests || []).filter(request =>
