@@ -1306,3 +1306,139 @@ textarea { min-height: 92px; }
   .toast-region { left: 10px; right: 10px; bottom: 10px; }
   .toast { width: 100%; }
 }
+
+
+/* Team progress, status clarity and deadline visibility */
+.student-team-card .team-progress-summary {
+  padding: 18px;
+  margin: 15px 0 20px;
+  background: #fbfcfe;
+}
+.student-team-card .team-progress-heading > span {
+  color: #3f4b5b;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.status-progress-bar {
+  display: flex;
+  width: 100%;
+  height: 16px;
+  margin: 14px 0 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9edf2;
+  box-shadow: inset 0 0 0 1px rgba(35, 48, 66, .04);
+}
+.status-progress-segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  border-right: 2px solid #fff;
+}
+.status-progress-segment:last-child { border-right: 0; }
+.status-progress-segment.accepted { background: #159568; }
+.status-progress-segment.in-progress { background: #3477d5; }
+.status-progress-segment.in-review { background: #d28a21; }
+.status-progress-segment.pending { background: #7d899b; }
+.status-progress-empty {
+  display: grid;
+  width: 100%;
+  place-items: center;
+  color: #546173;
+  font-size: 11px;
+  font-weight: 600;
+}
+.status-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 18px;
+  margin-top: 10px;
+  color: #394657;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.status-count-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.status-count-item i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  border-radius: 3px;
+  background: #7d899b;
+}
+.status-count-item.accepted i { background: #159568; }
+.status-count-item.in-progress i { background: #3477d5; }
+.status-count-item.in-review i { background: #d28a21; }
+.status-count-item.pending i { background: #7d899b; }
+.status-count-item b {
+  color: #263447;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+.member-progress-list { gap: 14px; margin-top: 13px; }
+.member-progress { gap: 6px; }
+.member-progress b { color: #293748; font-size: 13px; }
+.member-progress small {
+  color: #48566a;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.member-progress .progress-track { height: 9px; margin: 3px 0 0; }
+.student-team-card .team-subtitle,
+.student-team-card .section-heading p {
+  color: #536174;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.student-team-card .panel-title-row { gap: 14px; }
+.deadline-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 9px;
+  padding: 7px 11px;
+  border: 1px solid #dce3eb;
+  border-radius: 9px;
+  background: #f3f6fa;
+  color: #354458;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.deadline-chip-label { font-weight: 700; }
+.deadline-chip strong { font-size: 12px; font-weight: 800; }
+.deadline-chip.normal {
+  border-color: #d5e0ee;
+  background: #f0f5fb;
+  color: #345b83;
+}
+.deadline-chip.soon {
+  border-color: #efcf92;
+  background: #fff5e3;
+  color: #83530c;
+}
+.deadline-chip.urgent,
+.deadline-chip.overdue {
+  border-color: #efc1bd;
+  background: #fff0ee;
+  color: #a4312b;
+}
+@media (max-width: 600px) {
+  .student-team-card .team-progress-summary { padding: 14px; }
+  .student-team-card .team-progress-heading { align-items: center; }
+  .student-team-card .team-progress-heading > span { font-size: 12.5px; }
+  .status-counts { gap: 8px 12px; font-size: 12px; }
+  .status-count-item b { font-size: 12px; }
+  .member-progress small { font-size: 12px; }
+  .deadline-chip { gap: 4px 8px; padding: 7px 9px; }
+}
