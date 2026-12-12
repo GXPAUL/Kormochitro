@@ -1,8 +1,9 @@
 import { TASK_TYPES, TEMPLATE_LABELS } from "./data.js";
+import { createTaskDistributionPlan } from "./task-distribution.js";
 import { parseRosterCsv } from "./roster.js";
 import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
 import { supabase } from "./supabase-client.js";
-import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, reassignCloudTask, createCloudFlexibleTask, requestCloudHandover, resolveCloudHandover, markCloudNotificationRead, markAllCloudNotificationsRead } from "./cloud.js";
+import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, reassignCloudTask, createCloudFlexibleTask, requestCloudHandover, resolveCloudHandover, markCloudNotificationRead, markAllCloudNotificationsRead, generateCloudTaskDistribution } from "./cloud.js";
 import {
   todayISO, nowISO, addDays, fmtDate, fmtDateTime, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
@@ -252,6 +253,7 @@ function renderTeacherTeams(s, user) {
 
 function renderTeacherTeamDetail(s, project, teacher) {
   const tasks = tasksForProject(s, project.id).slice().sort((x, y) => x.deadline.localeCompare(y.deadline));
+  const allocation = (s.taskDistributions || []).find(item => item.teamId === project.id);
   const members = membersForProject(s, project);
   const rows = tasks.length ? tasks.map(task => {
     const votes = taskVotes(s, task);
@@ -367,6 +369,25 @@ function renderStudentTeam(s, user) {
   return `${pageHeading("STUDENT WORKSPACE", "Your team space", "Join an assignment and organize your team’s work.")}${joinPanel}${lookup}<div class="section-heading"><div><h2>Your teams</h2><p>Team roles, task ownership and project progress.</p></div></div>${ownTeams}`;
 }
 
+function renderTaskDistributionPanel(s, project, user, tasks, teacherView = false) {
+  const allocation = (s.taskDistributions || []).find(item => item.teamId === project.id);
+  const parents = (s.taskDistributionParents || []).filter(item => item.teamId === project.id).sort((a,b)=>a.displayOrder-b.displayOrder);
+  if (!allocation) {
+    if (tasks.length) return '<section class="panel distribution-setup-panel"><h3>Existing task board</h3><p>This team already has tasks from the previous workflow. The fixed distribution will not overwrite existing work.</p></section>';
+    if (![3,4,5].includes(project.memberIds.length)) return '<section class="panel distribution-setup-panel"><h3>Task distribution unavailable</h3><p>Fixed templates support teams of exactly 3, 4 or 5 members. This team currently has '+project.memberIds.length+'.</p></section>';
+    if (teacherView || project.createdBy !== user.id) return '<section class="panel distribution-setup-panel"><h3>Task distribution not generated</h3><p>The team lead can generate the fixed template.</p></section>';
+    const key = ({3:"A",4:"B",5:"C"})[project.memberIds.length];
+    return '<section class="panel distribution-setup-panel"><div class="eyebrow">FIXED TASK TEMPLATES</div><h3>Generate team task distribution</h3><p>Template '+key+' is selected automatically for '+project.memberIds.length+' members. Parent tasks are shuffled; each member receives one complete parent task.</p><div class="distribution-rule-list"><span>One parent task per member</span><span>10 points per individual task</span><span>Equal task counts and points per member</span><span>Saved allocation — no reshuffling on refresh</span></div><form data-form="generate-task-distribution"><input type="hidden" name="projectId" value="'+project.id+'"><button class="primary-btn" type="submit">Generate task distribution <span>→</span></button></form></section>';
+  }
+  const totalTasks = tasks.filter(task=>task.parentTaskId);
+  const perMemberPoints = parents.length ? totalTasks.reduce((sum,task)=>sum+Number(task.workloadPoints || 10),0)/parents.length : 0;
+  const cards = parents.map(parent=>{
+    const children = totalTasks.filter(task=>task.parentTaskId===parent.id).sort((a,b)=>a.title.localeCompare(b.title));
+    return '<article class="distribution-parent-card"><div class="distribution-parent-head"><div><span class="eyebrow">'+parent.parentCode+'</span><h3>'+esc(parent.title)+'</h3><small>Assigned to '+esc(fullName(s,parent.assigneeId))+(parent.assigneeId===user.id?' · You':'')+'</small></div><div class="distribution-points">'+children.reduce((sum,task)=>sum+Number(task.workloadPoints || 10),0)+'<small>points</small></div></div><div class="distribution-child-list">'+children.map(task=>'<div class="distribution-child-row"><div><b>'+esc(task.title)+'</b><small>'+esc(task.description || '')+'</small></div><div>'+badge(statusLabel(task.status),statusClass(task.status).replace("status-",""))+'<small>'+Number(task.workloadPoints || 10)+' pts</small></div></div>').join('')+'</div></article>';
+  }).join('');
+  return '<section class="distribution-section"><div class="section-heading"><div><div class="eyebrow">SAVED ALLOCATION · TEMPLATE '+esc(allocation.templateKey)+'</div><h3>Parent task distribution</h3><p>Each member owns one complete parent task. This allocation is stored and will not change on refresh.</p></div>'+badge(allocation.teamSize+' members','success')+'</div><div class="distribution-summary"><div><b>'+parents.length+'</b><small>Parent tasks</small></div><div><b>'+totalTasks.length+'</b><small>Individual tasks</small></div><div><b>'+perMemberPoints+'</b><small>Points per member</small></div></div><div class="distribution-parent-grid">'+cards+'</div></section>';
+}
+
 function renderStudentTeamDetail(s, project, user) {
   const assignment = assignmentForProject(s, project);
   const lead = project.createdBy === user.id;
@@ -402,7 +423,7 @@ function renderStudentTeamDetail(s, project, user) {
     const expected = task.expectedResult ? '<small>Expected: ' + esc(task.expectedResult) + '</small>' : '';
     return '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(taskTypeLabels[task.taskType] || task.taskType) + ' · ' + esc(task.description || "No extra instructions.") + '</small>' + expected + '</td><td>' + esc(task.assigneeId ? fullName(s, task.assigneeId) : "Unassigned") + (task.assigneeId === user.id ? ' ' + badge("You", "indigo") : '') + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td><td>' + action + '</td></tr>';
   }).join("") + '</tbody></table></div>' : empty("No tasks yet", "The team lead can add tasks as the assignment takes shape.");
-  const taskForm = lead
+  const taskForm = lead && !allocation && tasks.length > 0
     ? '<section class="panel task-create-panel"><div class="section-heading"><div><h3>Add a task</h3><p>Create the work that this specific course and topic actually needs. Assign it now or leave it unassigned.</p></div></div><form data-form="create-team-task" class="task-create-form"><input type="hidden" name="projectId" value="' + project.id + '"><label>Task title<input name="title" required maxlength="160" placeholder="e.g. Build the sensor calibration circuit"></label><label>Category<select name="taskType">' + TASK_TYPES.map(type => '<option value="' + type + '">' + esc(taskTypeLabels[type] || type) + '</option>').join("") + '</select></label><label class="full-span">Instructions<textarea name="description" rows="2" maxlength="2000" placeholder="What needs to be done?"></textarea></label><label class="full-span">Expected result<textarea name="expectedResult" rows="2" maxlength="2000" placeholder="What should be ready when this task is finished?"></textarea></label><label>Deadline<input name="deadline" type="date" min="' + todayISO() + '" max="' + assignment.deadline + '" value="' + assignment.deadline + '" required></label><label>Owner<select name="assigneeId"><option value="">Leave unassigned</option>' + project.memberIds.map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select></label><button class="primary-btn" type="submit">Add task</button></form></section>' : '';
   const handoverPanel = lead && openRequests.length
     ? '<section class="panel handover-panel"><div class="section-heading"><div><h3>Handover requests</h3><p>Someone needs help. Choose who will take over; task history and evidence stay attached.</p></div>' + badge(openRequests.length + ' open', "warning") + '</div>' + openRequests.map(request => {
@@ -410,7 +431,7 @@ function renderStudentTeamDetail(s, project, user) {
       if (!task) return "";
       return '<div class="handover-request-row"><div><b>' + esc(task.title) + '</b><small>Requested by ' + esc(fullName(s, request.requestedBy)) + ' · ' + fmtDateTime(request.createdAt) + '</small><p>' + esc(request.reason) + '</p></div><form data-form="resolve-handover"><input type="hidden" name="requestId" value="' + request.id + '"><select name="newAssigneeId" required>' + project.memberIds.filter(id => id !== task.assigneeId).map(id => '<option value="' + id + '">' + esc(fullName(s, id)) + '</option>').join("") + '</select><input name="note" maxlength="240" placeholder="Handover note"><button class="primary-btn" type="submit">Transfer task</button></form></div>';
     }).join("") + '</section>' : '';
-  return '<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">' + esc(assignment?.courseName || "ASSIGNMENT") + '</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · ' + project.memberIds.length + '/' + (assignment?.maxTeamSize || "—") + ' members · Deadline ' + fmtDate(assignment?.deadline) + '</p></div>' + badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral") + '</div><section class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">TEAM COMPLETION</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(t => t.status === "COMPLETED").length + ' of ' + tasks.length + ' tasks accepted</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div><div class="status-counts">' + statusCounts.map(row => '<span><i class="' + row[2] + '"></i>' + row[0] + ' <b>' + row[1] + '</b></span>').join("") + '</div></section><div class="section-heading compact-heading"><div><h3>Individual progress</h3><p>Accepted tasks compared with each member’s assigned work.</p></div></div><div class="member-progress-list">' + memberBars + '</div>' + taskForm + handoverPanel + '<div class="section-heading table-heading"><div><h3>Team task board</h3><p>Build the task list around the course. Owners can change as the work changes.</p></div>' + (tasks.length ? badge(tasks.length + ' tasks', "neutral") : '') + '</div>' + taskRows + '</section>';
+  return '<section class="panel student-team-card"><div class="panel-title-row"><div><div class="eyebrow">' + esc(assignment?.courseName || "ASSIGNMENT") + '</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · ' + project.memberIds.length + '/' + (assignment?.maxTeamSize || "—") + ' members · Deadline ' + fmtDate(assignment?.deadline) + '</p></div>' + badge(lead ? "Team lead" : "Member", lead ? "indigo" : "neutral") + '</div><section class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">TEAM COMPLETION</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(t => t.status === "COMPLETED").length + ' of ' + tasks.length + ' tasks accepted</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div><div class="status-counts">' + statusCounts.map(row => '<span><i class="' + row[2] + '"></i>' + row[0] + ' <b>' + row[1] + '</b></span>').join("") + '</div></section><div class="section-heading compact-heading"><div><h3>Individual progress</h3><p>Accepted tasks compared with each member’s assigned work.</p></div></div><div class="member-progress-list">' + memberBars + '</div>' + taskForm + (allocation ? '' : handoverPanel) + (allocation ? '' : '<div class="section-heading table-heading"><div><h3>Team task board</h3><p>Build the task list around the course. Owners can change as the work changes.</p></div>' + (tasks.length ? badge(tasks.length + ' tasks', "neutral") : '') + '</div>') + (allocation ? renderTaskDistributionPanel(s, project, user, tasks) : tasks.length ? taskRows : renderTaskDistributionPanel(s, project, user, tasks)) + '</section>'; 
 }
 
 function renderStudentTasks(s, user) {
@@ -676,9 +697,35 @@ document.addEventListener("submit", async event => {
         updateState(state => createTeam(state, user, assignment, data.get("name"), data.get("topic")));
         ui.joinAssignmentId = ""; render(); toast("Your team space has been created.");
       }
+    } else if (type === "generate-task-distribution") {
+      const project = s.projects.find(item => item.id === data.get("projectId"));
+      if (!project || project.createdBy !== user.id) throw new Error("Only the team lead can generate the task distribution.");
+      if (![3,4,5].includes(project.memberIds.length)) throw new Error("Task distribution supports teams of exactly 3, 4 or 5 members.");
+      if (s.tasks.some(task => task.projectId === project.id)) throw new Error("This team already has tasks. Existing work will not be overwritten.");
+      if ((s.taskDistributions || []).some(item => item.teamId === project.id)) throw new Error("A distribution has already been generated for this team.");
+      if (isCloudMode()) {
+        await generateCloudTaskDistribution(project.id);
+        await refreshConnectedWorkspace();
+      } else {
+        const plan = createTaskDistributionPlan(project.memberIds);
+        updateState(state => {
+          state.taskDistributions ||= [];
+          state.taskDistributionParents ||= [];
+          const allocationId = uid("allocation");
+          state.taskDistributions.push({ id: allocationId, teamId: project.id, templateKey: plan.templateKey, teamSize: plan.teamSize, generatedBy: user.id, createdAt: nowISO() });
+          plan.parentTasks.forEach((parent,index) => {
+            const parentId = uid("parent");
+            state.taskDistributionParents.push({ id: parentId, allocationId, teamId: project.id, parentCode: parent.code, title: parent.title, assigneeId: parent.assigneeId, displayOrder: index+1, createdAt: nowISO() });
+            parent.tasks.forEach(task => state.tasks.push({ id: uid("task"), projectId: project.id, parentTaskId: parentId, title: task[0], description: task[1], taskType: task[2], expectedResult: "", effortPoints: 1, workloadPoints: 10, deadline: assignmentForProject(state,project).deadline, assigneeId: parent.assigneeId, status: "PENDING", reviewRound: 0, assignReason: "Fixed parent-task allocation", submittedAt: null, completedAt: null, evidence: "", createdAt: nowISO(), priority: "MEDIUM" }));
+          });
+          state.audit.push({ id: uid("audit"), projectId: project.id, taskId: null, actorId: user.id, action: "TASKS_DISTRIBUTED", note: "Template "+plan.templateKey+" distributed across "+plan.teamSize+" members. Each member received one complete parent task.", createdAt: nowISO() });
+        });
+      }
+      render(); toast("Task distribution generated and saved. Each member has one parent task.");
     } else if (type === "create-team-task") {
       const project = s.projects.find(item => item.id === data.get("projectId"));
       if (!project || project.createdBy !== user.id) throw new Error("Only the team lead can create team tasks.");
+      if ((s.taskDistributions || []).some(item => item.teamId === project.id)) throw new Error("This team uses a fixed distribution. Individual task creation is disabled.");
       const task = {
         title: String(data.get("title") || "").trim(),
         description: String(data.get("description") || "").trim(),
