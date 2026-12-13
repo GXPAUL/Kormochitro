@@ -25,7 +25,7 @@ public class TeamService {
         }
 
         Map<String, Object> lookupParameters = new HashMap<>();
-        lookupParameters.put("p_join_code", joinCode);
+        lookupParameters.put("p_join_code", joinCode.toUpperCase());
 
         Object assignmentResult = supabaseService.callRpc(
                 token, "lookup_assignment_by_code", lookupParameters);
@@ -42,13 +42,23 @@ public class TeamService {
         }
 
         Map<?, ?> assignment = (Map<?, ?>) firstRow;
-        String assignmentId = text(assignment.get("id"));
+        UUID assignmentId;
+
+        try {
+            assignmentId = UUID.fromString(text(assignment.get("id")));
+        } catch (IllegalArgumentException error) {
+            throw new ApiException(502, "The assignment lookup returned an invalid ID.");
+        }
 
         Map<String, Object> teamParameters = new HashMap<>();
-        teamParameters.put("p_assignment_id", assignmentId);
+        teamParameters.put("p_assignment_id", assignmentId.toString());
 
         Object teamsResult = supabaseService.callRpc(
                 token, "list_joinable_teams", teamParameters);
+
+        if (teamsResult != null && !(teamsResult instanceof List<?>)) {
+            throw new ApiException(502, "The team lookup returned invalid data.");
+        }
 
         Map<String, Object> result = new HashMap<>();
         result.put("assignment", assignment);
