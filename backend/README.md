@@ -6,7 +6,9 @@ See the project-root `JAVA_MIGRATION_GUIDE.md` for setup, endpoints, learning no
 
 ## Start
 
-Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run:
+Copy `.env.example` to your local environment settings and set the backend values. Keep `SUPABASE_SECRET_KEY` private and never commit its real value.
+
+Then run:
 
 ```bash
 mvn spring-boot:run

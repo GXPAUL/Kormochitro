@@ -63,6 +63,17 @@ cd backend
 mvn test
 ```
 
+## Authentication concepts we can explain
+
+- `AuthRequest` is a class that holds the login or registration fields. Its fields are private and accessed with getters and setters.
+- `AuthService` keeps the authentication work in one place instead of putting it in the controller.
+- `HashMap` stores login-attempt counts and their reset times.
+- `RateLimitEntry` is a small class that stores the count and reset time for one key.
+- `try-catch` handles rejected Supabase Auth requests and returns understandable API errors.
+- `ApiException` is our custom exception; the shared handler converts it into an HTTP response.
+
+Student-ID lookup uses the server-only secret key to read one email from the profile table. That key has elevated access and bypasses RLS, so the lookup is deliberately limited to the submitted ID and the email field. Do not reuse the secret-key request helper for general student data.
+
 ## Task distribution concepts we can explain
 
 - **Class and object:** Each task and parent task is represented by a Java class.
