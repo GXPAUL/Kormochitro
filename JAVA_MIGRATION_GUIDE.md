@@ -155,7 +155,7 @@ The Java service performs understandable input validation before calling these f
 ### What remains
 
 1. Run end-to-end acceptance tests for real teacher/student accounts and the assignment, team, task, review, submission, notification and portfolio flows.
-2. Apply every required Supabase migration, including `20261213060000_java_generated_task_distribution.sql`, before testing the saved Java distribution endpoint.
+2. The configured Supabase project has `20261213142441_java_generated_task_distribution.sql` applied and verified as migration version `20261213142441`; apply it once to any separate Supabase project before testing saved Java distributions there.
 3. Deploy the Spring Boot API, configure its Supabase and CORS environment variables, then set the frontend's `VITE_JAVA_API_URL` to the deployed Java API.
 4. Remove the previously deployed `login-by-id` Supabase Edge Function from the Supabase project if it is still deployed; its source and configuration have been removed from this branch because Java now handles student-ID login.
 
