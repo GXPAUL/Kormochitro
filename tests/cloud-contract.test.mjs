@@ -40,7 +40,7 @@ test("team and task mutations are routed through checked database functions", ()
     "cast_task_review_vote", "teacher_override_task"
   ]) {
     assert.match(migration, new RegExp(`function public\\.${rpc}\\(`, "i"));
-    assert.match(javaSupabase, new RegExp(`\\"${rpc}\\"`));
+    assert.match(javaSupabase, new RegExp(`"${rpc}"`));
   }
   assert.match(submissionMigration, /function public\.submit_task_with_evidence\(/i);
   assert.match(javaSupabase, /"submit_task_with_evidence"/);
