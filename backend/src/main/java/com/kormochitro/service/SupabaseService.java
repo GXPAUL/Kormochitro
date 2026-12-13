@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 import java.util.Map;
 import java.util.List;
@@ -26,7 +27,7 @@ public class SupabaseService {
     @Value("${supabase.publishable-key:}")
     private String publishableKey;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = new RestTemplate(new JdkClientHttpRequestFactory());
 
     public String checkUser(String authorizationHeader) {
         String token = readToken(authorizationHeader);

@@ -87,6 +87,9 @@ Student-ID lookup uses the server-only secret key to read one email from the pro
 
 We are intentionally using basic Java syntax. There is no Lombok, Java record, Stream API or unnecessary design pattern.
 
+
+The database HTTP client uses Spring's `JdkClientHttpRequestFactory` with Java's modern HTTP client. This is important because the default `RestTemplate` request factory uses `HttpURLConnection`, which does not support HTTP PATCH. Notification read updates and team skill updates use PATCH, so this client supports those operations.
+
 ## Important current limitation
 
 This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Workspace reads, assignment creation, task creation, team operations, assignment lookup, task distribution, evidence submission metadata, peer review, teacher decisions, handovers, progress updates, roster import, skill updates and notification read updates can run through Java when the API URL is configured. The database continues enforcing its existing transactional rules and row-level security. Supabase's browser SDK still handles sign-in/session storage and student registration; private file uploads and cleanup still use Supabase Storage from the browser.
