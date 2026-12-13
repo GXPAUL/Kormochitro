@@ -646,25 +646,28 @@ const MAX_SUBMISSION_BYTES = 20 * 1024 * 1024;
 export async function submitCloudTask(task, project, { file = null, externalUrl = "", note = "" } = {}) {
   const link = String(externalUrl || "").trim();
   const submissionNote = String(note || "").trim();
-  if (!file && !link) throw new Error("Choose a document or add a web link before submitting.");
-  if (link) {
-    let parsed;
-    try { parsed = new URL(link); } catch { throw new Error("Enter a valid web link."); }
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Web links must begin with http:// or https://.");
-    if (link.length > 2048) throw new Error("The web link is too long.");
+
+  // The Java backend owns these checks in connected mode.
+  // Keep the browser checks only for the local Supabase fallback.
+  if (!JAVA_API_URL) {
+    if (!file && !link) throw new Error("Choose a document or add a web link before submitting.");
+    if (link) {
+      let parsed;
+      try { parsed = new URL(link); } catch { throw new Error("Enter a valid web link."); }
+      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Web links must begin with http:// or https://.");
+      if (link.length > 2048) throw new Error("The web link is too long.");
+    }
+    if (submissionNote.length > 2000) throw new Error("Submission note must be 2,000 characters or fewer.");
   }
-  if (submissionNote.length > 2000) throw new Error("Submission note must be 2,000 characters or fewer.");
 
   let storagePath = null;
   let fileName = null;
   let mimeType = null;
 
   if (file) {
-    if (file.size <= 0 || file.size > MAX_SUBMISSION_BYTES) throw new Error("Choose a file no larger than 20 MB.");
     fileName = String(file.name || "").trim();
     const extension = fileName.split(".").pop()?.toLowerCase();
-    mimeType = FILE_TYPES[extension];
-    if (!mimeType) throw new Error("Supported files: PDF, DOC/DOCX, PPT/PPTX, ODT and ODP.");
+
     if (JAVA_API_URL) {
       const uploadData = new FormData();
       uploadData.append("assignmentId", project.assignmentId);
@@ -677,6 +680,10 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
       fileName = upload.fileName;
       mimeType = upload.mimeType;
     } else {
+      if (file.size <= 0 || file.size > MAX_SUBMISSION_BYTES) throw new Error("Choose a file no larger than 20 MB.");
+      mimeType = FILE_TYPES[extension];
+      if (!mimeType) throw new Error("Supported files: PDF, DOC/DOCX, PPT/PPTX, ODT and ODP.");
+
       // Mobile document providers can report an empty or generic MIME type.
       // Validate the supported extension, then send the matching bucket MIME type.
       const sessionResult = await supabase.auth.getSession();
