@@ -75,7 +75,7 @@ public class RosterService {
             String team = row.get(teamColumn).trim();
             String topic = row.get(topicColumn).trim();
 
-            if (!studentId.matches("[a-z0-9._-]{3,40}")) {
+            if (!studentId.toLowerCase().matches("[a-z0-9._-]{3,40}")) {
                 throw new ApiException(400, "CSV row " + (i + 2)
                         + ": StudentID must contain 3–40 letters, numbers, dots, underscores or hyphens.");
             }

@@ -16,12 +16,12 @@ class RosterServiceTest {
     @Test
     void parsesCsvWithAliasesAndQuotedComma() {
         String csv = "Student Number,Full Name,Email Address,Group,Project Topic\r\n"
-                + "252-15-100,\"Halder, Gopal\",gopal@example.com,Team A,Campus App";
+                + "ABC-15-100,\"Halder, Gopal\",gopal@example.com,Team A,Campus App";
 
         List<Map<String, Object>> students = service.parseCsv(csv);
 
         assertEquals(1, students.size());
-        assertEquals("252-15-100", students.get(0).get("student_id"));
+        assertEquals("ABC-15-100", students.get(0).get("student_id"));
         assertEquals("Halder, Gopal", students.get(0).get("name"));
         assertEquals("team A", students.get(0).get("team"));
     }
