@@ -40,6 +40,7 @@ public class WorkspaceAnalyticsService {
         List<Map<String, Object>> progress = readMaps(workspace.get("progress"));
         List<Map<String, Object>> submissions = readMaps(workspace.get("submissions"));
         List<Map<String, Object>> notifications = readMaps(workspace.get("notifications"));
+        List<Map<String, Object>> handoverRequests = readMaps(workspace.get("handoverRequests"));
 
         Map<String, Integer> teamCompletion = new HashMap<>();
         Map<String, Map<String, Object>> teamStatusCounts = new HashMap<>();
@@ -209,6 +210,7 @@ public class WorkspaceAnalyticsService {
         result.put("studentPortfolio", buildStudentPortfolio(userId, projects, tasks, progress, today));
         result.put("acceptedResources", buildAcceptedResources(tasks, projects, submissions));
         result.put("unreadNotificationCount", countUnreadNotifications(notifications));
+        result.put("openHandoverRequestsByTeam", groupOpenHandovers(handoverRequests, tasks));
         return result;
     }
 
@@ -253,6 +255,31 @@ public class WorkspaceAnalyticsService {
                 return text(secondEntry.get("createdAt")).compareTo(text(firstEntry.get("createdAt")));
             }
         });
+
+        return result;
+    }
+
+    private Map<String, List<Map<String, Object>>> groupOpenHandovers(
+            List<Map<String, Object>> handovers,
+            List<Map<String, Object>> tasks) {
+        Map<String, String> teamByTask = new HashMap<>();
+        for (Map<String, Object> task : tasks) {
+            teamByTask.put(text(task.get("id")), text(task.get("projectId")));
+        }
+
+        Map<String, List<Map<String, Object>>> result = new HashMap<>();
+        for (Map<String, Object> handover : handovers) {
+            if (!"OPEN".equals(handover.get("status"))) {
+                continue;
+            }
+
+            String teamId = teamByTask.get(text(handover.get("taskId")));
+            if (teamId == null || teamId.isEmpty()) {
+                continue;
+            }
+
+            result.computeIfAbsent(teamId, key -> new ArrayList<>()).add(handover);
+        }
 
         return result;
     }
