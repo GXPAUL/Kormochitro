@@ -199,7 +199,7 @@ It contains methods for:
 - Creating signed file URLs.
 - Finding the authenticated user's ID.
 
-The feature services use these methods rather than each building their own HTTP connection to Supabase.
+The feature services use these methods rather than each building their own HTTP connection to Supabase. The internal `callRpc` method also checks the requested function name against an allowlist. Only the database functions required by our Java services can be called; it is not a generic function-name gateway.
 
 ### Why does Java send the user's token?
 
@@ -215,7 +215,8 @@ In our implementation, feature services call known database functions through `S
 
 This difference matters:
 - The frontend asks Java to perform a named application action.
-- The Java service chooses the database function internally.
+- The Java service chooses an approved database function internally.
+- The Java RPC client rejects function names that are not on its allowlist.
 - The database still performs the protected transaction.
 
 ## 7. Assignments and teams
