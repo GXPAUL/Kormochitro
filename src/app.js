@@ -690,7 +690,7 @@ document.addEventListener("click", async event => {
       render();
     } else if (action === "mark-all-notifications-read") {
       if (isCloudMode()) {
-        await markAllCloudNotificationsRead(user.id);
+        await markAllCloudNotificationsRead();
         await refreshConnectedWorkspace();
       } else {
         updateState(state => { state.notifications = (state.notifications || []).map(item => ({ ...item, readAt: item.readAt || nowISO() })); });

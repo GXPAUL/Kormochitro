@@ -57,11 +57,11 @@ public class WorkspaceActionController {
         return response;
     }
 
-    @PatchMapping("/notifications/read-all/{userId}")
+    @PatchMapping("/notifications/read-all")
     public Map<String, String> markAllNotificationsRead(
-            @PathVariable UUID userId,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         String token = supabaseService.checkUser(authorization);
+        String userId = supabaseService.getAuthenticatedUserId(token);
 
         Map<String, Object> values = new HashMap<>();
         values.put("read_at", java.time.Instant.now().toString());

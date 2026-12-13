@@ -21,7 +21,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | GET /api/workspace | Loads the signed-in user's connected workspace through Java |
 | PATCH /api/teams/{teamId}/members/{userId}/skills | Updates team member skills |
 | PATCH /api/notifications/{notificationId}/read | Marks one notification as read |
-| PATCH /api/notifications/read-all/{userId} | Marks the user's unread notifications as read |
+| PATCH /api/notifications/read-all | Marks the signed-in user's unread notifications as read |
 | POST /api/assignments | Validates and creates a teacher assignment with a Java-generated join code |
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |

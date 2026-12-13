@@ -550,14 +550,20 @@ export async function markCloudNotificationRead(notificationId) {
     .eq("id", notificationId));
 }
 
-export async function markAllCloudNotificationsRead(userId) {
+export async function markAllCloudNotificationsRead() {
   if (JAVA_API_URL) {
-    return callJavaApi("/api/notifications/read-all/" + encodeURIComponent(userId), "PATCH");
+    return callJavaApi("/api/notifications/read-all", "PATCH");
+  }
+
+  const session = unwrap(await supabase.auth.getSession()).session;
+
+  if (!session?.user?.id) {
+    throw new Error("Please sign in again before updating notifications.");
   }
 
   return unwrap(await supabase.from("notifications")
     .update({ read_at: new Date().toISOString() })
-    .eq("recipient_id", userId)
+    .eq("recipient_id", session.user.id)
     .is("read_at", null));
 }
 
