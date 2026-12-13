@@ -1,6 +1,41 @@
 import { supabase } from "./supabase-client.js";
 import { assignmentTypeFor } from "./data.js";
 
+const JAVA_API_URL = String(import.meta.env.VITE_JAVA_API_URL || "").replace(/\\/+$/, "");
+
+async function callJavaApi(path, method = "GET") {
+  const session = unwrap(await supabase.auth.getSession()).session;
+
+  if (!session?.access_token) {
+    throw new Error("Your session expired. Please sign in again.");
+  }
+
+  const response = await fetch(JAVA_API_URL + path, {
+    method,
+    headers: {
+      "Accept": "application/json",
+      "Authorization": "Bearer " + session.access_token
+    }
+  });
+
+  let result = {};
+  const responseText = await response.text();
+
+  if (responseText) {
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      result = {};
+    }
+  }
+
+  if (!response.ok) {
+    throw new Error(result.error || "Java backend request failed (HTTP " + response.status + ").");
+  }
+
+  return result;
+}
+
 function unwrap(result) {
   if (result.error) throw new Error(result.error.message || "Supabase request failed.");
   return result.data;
@@ -493,11 +528,20 @@ export async function importCloudRoster(assignmentId, students) {
 
 
 export async function generateCloudTaskDistribution(teamId) {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/task-distribution", "POST");
+  }
+
   return unwrap(await supabase.rpc("generate_team_task_distribution", { p_team_id: teamId }));
 }
 
 export async function loadTeacherStudentPortfolio(studentId) {
   if (!studentId) throw new Error("Choose a student first.");
+
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teacher/students/" + encodeURIComponent(studentId) + "/portfolio");
+  }
+
   return unwrap(await supabase.rpc("get_teacher_student_portfolio", {
     p_student_id: studentId
   }));
