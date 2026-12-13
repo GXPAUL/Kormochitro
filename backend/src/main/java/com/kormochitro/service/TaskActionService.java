@@ -232,7 +232,7 @@ public class TaskActionService {
                 if ((! "http".equalsIgnoreCase(uri.getScheme())
                         && ! "https".equalsIgnoreCase(uri.getScheme()))
                         || uri.getHost() == null
-                        || externalUrl.matches(".*\\\\s+.*")) {
+                        ) {
                     throw new ApiException(400, "Enter a valid web link beginning with http:// or https://.");
                 }
             } catch (java.net.URISyntaxException error) {
