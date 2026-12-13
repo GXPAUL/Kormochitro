@@ -696,7 +696,7 @@ document.addEventListener("submit", async event => {
       } else {
         const assignment = updateState(state => createAssignment(state, user, {
           title: data.get("title"), courseName: data.get("courseName") || "", description: data.get("description") || "",
-          templateKey: data.get("templateKey"), startDate: data.get("startDate"), deadline: data.get("deadline"), maxTeamSize: data.get("maxTeamSize")
+          assignmentType: data.get("assignmentType"), startDate: data.get("startDate"), deadline: data.get("deadline"), maxTeamSize: data.get("maxTeamSize")
         }));
         ui.selectedAssignmentId = assignment.id; render(); toast(`Assignment created. Join code: ${assignment.joinCode}`);
       }
