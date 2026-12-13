@@ -395,9 +395,10 @@ The workspace service loads the user's allowed records and passes the mapped wor
 - Assignment-card totals for teams, students, total tasks and completed tasks.
 - Accepted resource entries, assembled from completed tasks and submissions from the current review round.
 - The count of unread notifications.
+- Open task-handover requests grouped by team.
 - The signed-in student's open tasks, near-deadline/overdue tasks and first-time acceptance percentage.
 
-The same report rows feed the teacher's student-record summary. In connected mode, the student dashboard uses Java's open/accepted task lists, the team page uses Java's status counts, the Resources page uses Java's accepted-resource list and notification badges use Java's unread count. The local demo keeps its JavaScript calculations.
+The same report rows feed the teacher's student-record summary. In connected mode, the student dashboard uses Java's open/accepted task lists, the team page uses Java's status counts, the Resources page uses Java's accepted-resource list, notification badges use Java's unread count and team pages use Java's open-handover groups. The local demo keeps its JavaScript calculations.
 
 The results are returned in the workspace field called `javaAnalytics`. The same service also builds the signed-in student's basic portfolio data: assigned tasks, completed tasks, total logged hours, assignment count and skill records showing declared, submitted, verified and first-time work. In connected mode, `portfolioForUser` reads those Java results; the browser retains the original calculation for local demo mode.
 
