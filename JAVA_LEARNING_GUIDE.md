@@ -245,6 +245,16 @@ The assignment controller receives the teacher's request. It checks the authenti
 
 The teacher ID is taken from the verified token, not from a value the browser is allowed to choose. The date check uses Java's `LocalDate`, so invalid dates such as February 30 are rejected.
 
+### Join-code lookup: what Java does and what PostgreSQL does
+
+When a student enters a join code, `TeamService.lookupAssignment(...)` trims the input and converts it to uppercase. It calls `lookup_assignment_by_code` first, then checks that the returned assignment ID is a valid UUID before requesting the list of teams. It also checks that the team-list response has the expected list shape.
+
+The two database calls are deliberately separate:
+- `lookup_assignment_by_code` checks the signed-in user is a student, counts attempts in the persistent 10-minute rate-limit window and records a short-lived proof that the student entered a valid code.
+- `list_joinable_teams` checks that proof before showing teams. It also rejects students who already belong to a team for that assignment.
+
+Java handles input preparation and response validation. PostgreSQL still enforces the attempt limit and the proof between the two calls. We must not replace these functions with ordinary table reads, because that would remove the rate limit and the controlled access for students who are not yet team members.
+
 ### Team creation and joining
 
 `TeamService.createTeam(...)` checks the team name and topic before calling the database function.
