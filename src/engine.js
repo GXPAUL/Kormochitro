@@ -198,7 +198,7 @@ export function submitTask(s, task, user, submission) {
 }
 
 export function reviewQueue(s, user) {
-  if (Array.isArray(s.javaAnalytics?.reviewQueueTaskIds)) {
+  if (user?.id === s.sessionUserId && Array.isArray(s.javaAnalytics?.reviewQueueTaskIds)) {
     const ready = new Set(s.javaAnalytics.reviewQueueTaskIds);
     return s.tasks.filter(task => ready.has(task.id));
   }
