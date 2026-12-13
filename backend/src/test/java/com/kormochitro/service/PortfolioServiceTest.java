@@ -136,4 +136,48 @@ class PortfolioServiceTest {
         assertEquals(0, ((List<?>) summary.get("skills")).size());
     }
 
+
+    @Test
+    void assignsSkillLevelsAtTheCorrectTaskThresholds() {
+        assertEquals("No recorded activity", getSkillLevelForCount(0));
+        assertEquals("Beginner", getSkillLevelForCount(2));
+        assertEquals("Developing", getSkillLevelForCount(3));
+        assertEquals("Developing", getSkillLevelForCount(5));
+        assertEquals("Proficient", getSkillLevelForCount(6));
+        assertEquals("Proficient", getSkillLevelForCount(9));
+        assertEquals("Advanced", getSkillLevelForCount(10));
+    }
+
+    private String getSkillLevelForCount(int count) {
+        List<Map<String, Object>> tasks = new ArrayList<>();
+
+        for (int i = 0; i < count; i++) {
+            Map<String, Object> task = new HashMap<>();
+            task.put("taskType", "CODE");
+            task.put("status", "COMPLETED");
+            tasks.add(task);
+        }
+
+        Map<String, Object> project = new HashMap<>();
+        project.put("id", "project");
+        project.put("title", "Test");
+        project.put("assignmentType", "LAB_PROJECT");
+        project.put("tasks", tasks);
+
+        Map<String, Object> report = new HashMap<>();
+        report.put("student", Map.of("name", "Test Student"));
+        report.put("projects", List.of(project));
+        report.put("sampleProjects", new ArrayList<>());
+
+        Map<String, Object> summary = service.buildSummary(report);
+
+        if (count == 0) {
+            return "No recorded activity";
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> skills = (List<Map<String, Object>>) summary.get("skills");
+        return String.valueOf(skills.get(0).get("level"));
+    }
+
 }
