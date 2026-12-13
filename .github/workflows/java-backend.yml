@@ -49,6 +49,9 @@ jobs:
         working-directory: backend
         run: mvn --batch-mode verify
 
+      - name: Build backend container
+        run: docker build -t kormochitro-api .
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
