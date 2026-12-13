@@ -1,0 +1,460 @@
+# Kormochitro: Learn the Java Backend From Our Actual Code
+
+This document explains the Java code that currently exists in the `java-backend-mvp` branch. It is written for a first-year CSE student who needs to understand the implementation well enough to explain it, modify it and answer questions about it.
+
+It follows the code that is actually in this repository. It is not a generic Spring Boot tutorial.
+
+## 1. First understand the architecture
+
+Kormochitro is not one giant Java program. It has four parts:
+
+| Part | What it does | Main technology |
+|---|---|---|
+| Frontend | Shows pages, forms, buttons and reports | JavaScript |
+| Java backend | Receives API requests, checks input and coordinates work | Java 17 + Spring Boot |
+| Authentication | Signs users in and manages browser sessions | Supabase Auth |
+| Database and storage | Stores records, applies row-level security and performs protected transactions | Supabase PostgreSQL + Storage |
+
+The frontend has not been rewritten in Java. The Java migration is focused on the server-side application layer.
+
+The database is also not being removed. PostgreSQL still protects sensitive operations with its existing permissions, row-level security (RLS) and database functions. Java sends the signed-in user's access token when it performs these operations.
+
+### The request path
+
+A normal feature request follows this pattern:
+
+```text
+User clicks a button
+       |
+       v
+src/app.js
+       |
+       v
+src/cloud.js
+       |
+       | HTTP request + signed-in user's token
+       v
+Java Controller
+       |
+       v
+Java Service
+       |
+       v
+SupabaseService
+       |
+       v
+Supabase Auth / PostgreSQL / Storage
+```
+
+The controller receives the request. The service performs the feature-specific work. `SupabaseService` handles communication with Supabase.
+
+Not every feature needs every layer. For example, the Java task-distribution preview can calculate a preview without saving anything to the database.
+
+## 2. Where to start in the repository
+
+Open these files in this order:
+
+| Order | File | What to learn |
+|---:|---|---|
+| 1 | `src/app.js` | The user interface and the event that starts an operation |
+| 2 | `src/cloud.js` | How the frontend sends a request to Java |
+| 3 | `backend/src/main/java/com/kormochitro/KormochitroApplication.java` | Where the Spring Boot application starts |
+| 4 | `backend/src/main/java/com/kormochitro/controller/` | The API entry points |
+| 5 | `backend/src/main/java/com/kormochitro/service/` | The actual Java feature logic |
+| 6 | `backend/src/main/java/com/kormochitro/service/SupabaseService.java` | How Java talks to Supabase |
+| 7 | `supabase/migrations/` | The database rules and protected operations |
+| 8 | `backend/src/test/java/` | Examples of how we test Java behaviour |
+
+Do not begin by memorising every line. First understand one complete request from the button to the database.
+
+## 3. The most important Java idea: Controller versus Service
+
+A controller is the door through which an HTTP request enters the Java application.
+
+A service is where the work for a feature is organised.
+
+For example:
+
+- `TaskActionController` receives a request to add a task.
+- `TaskActionService` checks the task details and prepares the database parameters.
+- `SupabaseService` sends the request to the appropriate database function.
+
+We keep these jobs separate so that the controller does not become a huge file containing every rule.
+
+### What the Spring annotations mean
+
+| Annotation | Meaning in this project |
+|---|---|
+| `@RestController` | This class handles web API requests and returns data, usually JSON |
+| `@RequestMapping` | Sets the common URL prefix for a controller |
+| `@GetMapping` | Handles an HTTP GET request, usually to read data |
+| `@PostMapping` | Handles an HTTP POST request, usually to create or submit something |
+| `@PatchMapping` | Handles a partial update |
+| `@DeleteMapping` | Handles a delete request |
+| `@RequestBody` | Takes JSON from the request and converts it into a Java object |
+| `@PathVariable` | Reads a value from the URL, such as a task ID |
+| `@Service` | Marks a class as a service managed by Spring |
+
+### Why do service constructors receive other classes?
+
+For example, `WorkspaceService` receives a `SupabaseService` in its constructor.
+
+Spring creates and connects these objects for us. This is called *dependency injection*. We do not have to manually create a new database service every time a workspace is loaded.
+
+## 4. Authentication: follow one real login
+
+Files:
+- `src/cloud.js`
+- `AuthController.java`
+- `AuthService.java`
+- `AuthRequest.java`
+- `SupabaseService.java`
+
+The frontend calls `/api/auth/login` when Java mode is enabled.
+
+The request contains the login ID and password. The controller receives the request and calls `AuthService.login(...)`.
+
+The service:
+1. Checks that the required values are present.
+2. Applies login-attempt limits.
+3. Resolves a student ID to the corresponding email when required.
+4. Sends the sign-in request to Supabase Auth.
+5. Returns the authentication session to the frontend.
+
+The frontend then passes the returned access token and refresh token to the Supabase browser client using `supabase.auth.setSession(...)`. Supabase continues to manage the browser session.
+
+Registration follows the same broad pattern through `AuthController.register` and `AuthService.register`.
+
+### What is AuthRequest?
+
+`AuthRequest` is a simple Java class that holds the fields received from the login or registration form.
+
+It has private fields such as `loginId`, `name`, `email` and `password`, plus getter and setter methods.
+
+This is an example of **encapsulation**: the data is kept inside the object and accessed through methods.
+
+### Concepts to explain
+
+- A class is a blueprint. An object is one actual instance of that class.
+- A constructor runs when an object is created.
+- A getter reads a field. A setter changes a field.
+- A `HashMap` stores related values using keys.
+- A `try-catch` block handles an operation that may fail.
+- Rate limiting prevents repeated login attempts from being sent without restriction.
+
+Important: Supabase Auth remains the authentication provider. We moved the login and registration request flow into Java; we did not build our own password-storage system.
+
+## 5. Workspace: how the application loads its data
+
+Files:
+- `WorkspaceController.java`
+- `WorkspaceService.java`
+- `SupabaseService.java`
+
+The frontend calls `GET /api/workspace`.
+
+The controller checks the request's bearer token through `SupabaseService`. It obtains the authenticated user's identity and passes the user ID and token to `WorkspaceService.loadWorkspace(...)`.
+
+The workspace service loads the connected data, such as:
+- Profiles
+- Assignments
+- Teams and team members
+- Tasks
+- Progress updates
+- Submissions
+- Reviews
+- Audit records
+- Notifications
+- Handover requests
+- Task-distribution records
+
+It then maps database column names into the field names expected by the existing frontend.
+
+For example, a database field named `full_name` becomes `name` in the profile object. A database field named `team_id` becomes `projectId` in the task object.
+
+This mapping is important because we are changing the server-side implementation without rewriting all the existing screens.
+
+### Concepts to explain
+
+- `List` represents a collection of items.
+- `ArrayList` is one common way to store a list.
+- `Map` stores key-value pairs.
+- `HashMap` is one implementation of a map.
+- A `for` loop processes items one by one.
+- A private helper method keeps repeated mapping work in one place.
+
+## 6. SupabaseService: the shared connection to Supabase
+
+File: `SupabaseService.java`
+
+This is one of the most important infrastructure classes.
+
+It contains methods for:
+- Checking a user's access token.
+- Reading rows from approved tables.
+- Updating rows.
+- Inserting assignments.
+- Calling database functions.
+- Uploading and deleting private files.
+- Creating signed file URLs.
+- Finding the authenticated user's ID.
+
+The feature services use these methods rather than each building their own HTTP connection to Supabase.
+
+### Why does Java send the user's token?
+
+For normal user data, Java forwards the signed-in user's access token. PostgreSQL can then apply the existing RLS rules and permissions to that user.
+
+The Java backend must not replace those protections with unrestricted database access. The existing database functions still check the user's role, ownership, team membership and task state before sensitive changes are saved.
+
+### What does callRpc mean?
+
+An RPC is a call to a database function.
+
+In our implementation, feature services call known database functions through `SupabaseService.callRpc(...)`. The browser no longer has a generic Java `/api/rpc/{functionName}` endpoint. The public Java API uses named routes such as `/api/tasks/{taskId}/review`.
+
+This difference matters:
+- The frontend asks Java to perform a named application action.
+- The Java service chooses the database function internally.
+- The database still performs the protected transaction.
+
+## 7. Assignments and teams
+
+Files:
+- `AssignmentController.java`
+- `TeamController.java`
+- `TeamService.java`
+- `WorkspaceService.java`
+
+The Java backend handles assignment creation and the main team operations.
+
+### Assignment creation
+
+The assignment controller receives the teacher's request. It checks the authenticated identity rather than trusting a teacher ID supplied by the browser. It validates the allowed team size and assignment details, generates a join code and asks Supabase to save the assignment.
+
+### Assignment lookup
+
+`TeamService.lookupAssignment(...)` uses the submitted join code to find the assignment and its joinable teams.
+
+### Team creation and joining
+
+`TeamService.createTeam(...)` checks the team name and topic before calling the database function.
+
+`TeamService.joinTeam(...)` sends the join request to the database function.
+
+The database remains responsible for rules that must be checked at the time of saving, such as whether the user is a student, whether the assignment is valid, whether they are already a member and whether the team has space.
+
+## 8. Task planning and task actions
+
+Files:
+- `TaskPlanController.java`
+- `TaskPlanService.java`
+- `TaskActionController.java`
+- `TaskActionService.java`
+
+These are the core task-management classes.
+
+### TaskPlanService
+
+This class handles the initial task plan and later rebalancing.
+
+It checks:
+- Whether a task list was provided.
+- Whether task titles and task types are valid.
+- Whether effort points are within the expected range.
+- Whether IDs are valid.
+- Whether task IDs are duplicated.
+- Whether the requested plan is structurally valid.
+
+It then prepares the request for the appropriate database function.
+
+### TaskActionService
+
+This service handles individual actions, including:
+- Creating a flexible task.
+- Adding an extra task.
+- Adding multiple task parts.
+- Releasing a pending task.
+- Reassigning a task.
+- Logging progress.
+- Requesting and resolving a handover.
+- Submitting evidence details.
+- Casting a peer-review vote.
+- Recording a teacher's decision.
+
+For example, a progress entry must have a sensible positive number of hours and a non-empty note. A peer-review choice must be one of the supported decisions. A review that requests changes or rejects work must include a comment.
+
+Java performs these input checks before sending the request onward. The database function then checks the current task state, the user's actual role and whether the user is allowed to perform that action.
+
+### Why are some rules in both Java and SQL?
+
+The checks serve different purposes.
+
+- Java gives the application a clear, early error when input is invalid.
+- The database is the final authority when data is saved. It protects against requests that bypass the frontend or arrive at the same time.
+
+We should not remove the database checks simply because Java also validates the request.
+
+## 9. Task distribution: our clearest Java algorithm example
+
+Files:
+- `TaskDistributionController.java`
+- `TaskDistributionService.java`
+- `DistributionPlan.java`
+- `ParentTask.java`
+- `TaskDefinition.java`
+
+The preview endpoint creates a plan without saving it. The service supports the 3-, 4- and 5-person templates.
+
+The service creates parent-task objects, assigns child tasks to them and shuffles the parent-task order before assigning one parent task to each member.
+
+This is a good example for explaining basic Java:
+- Classes and objects represent the plan and tasks.
+- `List` stores parent tasks and child tasks.
+- A `for` loop processes the members and parent tasks.
+- `Collections.shuffle` changes the order.
+- A validation check rejects unsupported team sizes or duplicate/empty member IDs.
+
+The preview is Java logic. The real saved distribution still uses the existing protected database function. This avoids having two competing sources of truth for the saved transaction.
+
+## 10. Roster import: reading a CSV file
+
+Files:
+- `RosterImportController.java`
+- `RosterService.java`
+
+The frontend sends the CSV content to Java.
+
+`RosterService.parseCsv(...)` reads the rows and checks the CSV structure. It handles common CSV details such as quoted values, escaped quotes, a byte-order mark, alternative header names and duplicate student IDs or email addresses.
+
+The controller then passes the validated rows to the secure database import function.
+
+Java checks whether the file is structurally usable. The database still verifies registered accounts, matching student details, teacher permissions, team capacity and saves the import as one transaction.
+
+## 11. Evidence files and private storage
+
+File: `SubmissionStorageController.java`, `TaskActionService.java` and `SupabaseService.java`.
+
+The frontend sends a selected file to Java as a multipart request.
+
+Java checks details such as the file size, supported file extension and MIME type. It then sends the file to the existing private Supabase Storage bucket.
+
+The task submission request separately sends the evidence details. Java checks the submitted URL, note and storage-path format. The database function performs the final ownership and task-state checks before recording the submission.
+
+A file upload and a task submission are related, but they are separate steps: first store the file, then save the evidence details.
+
+## 12. Portfolio report
+
+Files:
+- `PortfolioController.java`
+- `PortfolioService.java`
+
+The teacher-facing portfolio endpoint requests the student's report data through the existing teacher-only database function.
+
+`PortfolioService.buildSummary(...)` calculates the report summary in Java. It counts project/task activity and calculates skill levels from the number of completed tasks in each skill category.
+
+This means the database supplies the authorised source records, while Java calculates the summary returned to the existing report screen.
+
+## 13. Notifications and skill updates
+
+File: `WorkspaceActionController.java` and the workspace action service classes.
+
+Java provides named endpoints to:
+- Update a team member's skills.
+- Mark one notification as read.
+- Mark all unread notifications for the signed-in user as read.
+
+For the bulk notification action, Java obtains the user ID from the verified access token. It does not trust a user ID supplied by the browser.
+
+## 14. Errors and input validation
+
+Files:
+- `ApiException.java`
+- `ApiExceptionHandler.java`
+
+When an API request fails, Java should return a useful HTTP error instead of exposing an unexplained server failure.
+
+`ApiException` is our custom exception class. It extends Java's `RuntimeException`.
+
+`ApiExceptionHandler` catches API exceptions centrally and converts them into a consistent response.
+
+This is an example of inheritance: `ApiException` is a specialised type of runtime exception.
+
+## 15. Java concepts used in our project
+
+| Java concept | Where it appears | What it means |
+|---|---|---|
+| Class and object | Services, controllers, models and DTOs | A class describes an object; an object stores actual values and behaviour |
+| Encapsulation | `AuthRequest`, task models | Fields are kept private and accessed through methods |
+| Constructor | Services | Sets up the values a class needs |
+| Method | All service classes | A named block of work that can be called |
+| Inheritance | `ApiException` | A class can extend an existing class |
+| Interface / framework contract | Spring controllers and services | Spring uses known rules to connect application parts |
+| `List` / `ArrayList` | Workspace, roster and task distribution | Stores multiple items in order |
+| `Map` / `HashMap` | API data and workspace data | Stores values using keys |
+| `for` loop | Mapping and validation | Repeats work for each item |
+| `if` condition | Validation and access checks | Runs code only when a condition is true |
+| `try-catch` | API calls and error handling | Handles operations that may fail |
+| `UUID` | Team, task and user identifiers | Represents a unique identifier |
+| Exception | Validation and API failures | Signals that an operation cannot continue normally |
+
+We intentionally keep the code understandable. We do not need advanced Java shortcuts to explain this project.
+
+## 16. How to explain one feature to the teacher
+
+Use this order when explaining any feature:
+
+1. **Purpose:** What does the feature do for the user?
+2. **Frontend call:** Which function in `src/cloud.js` sends the request?
+3. **Controller:** Which Java controller receives it?
+4. **Service:** Which Java method validates or prepares the operation?
+5. **Database:** Does Java read a table, call a database function or use Storage?
+6. **Java concepts:** Which classes, objects, conditions, loops, collections or exceptions are used?
+7. **Security:** Which checks happen in Java and which final checks remain in PostgreSQL?
+
+Do not claim that Java performs a database rule when that rule is actually enforced by PostgreSQL. Explaining that separation correctly is part of understanding our architecture.
+
+## 17. How to run and test the backend
+
+Requirements: Java 17 and Maven.
+
+From PowerShell:
+
+```powershell
+cd "$HOME\Documents\Kormochitro\backend"
+mvn test
+mvn spring-boot:run
+```
+
+The backend uses environment variables for the Supabase connection. Keep real keys in your local environment and never commit them.
+
+Health check:
+
+```text
+http://localhost:8080/api/health
+```
+
+Useful checks:
+- `mvn test` runs the Java tests.
+- The health endpoint confirms that the Java server started.
+- The frontend must have `VITE_JAVA_API_URL=http://localhost:8080` to use the local Java API.
+- The GitHub Actions workflow also checks the Java backend and frontend build.
+
+A passing build is not the same as a complete end-to-end test of every feature. Real account, team, task, review, submission and teacher-report flows still need acceptance testing.
+
+## 18. The current migration boundary
+
+Current branch: `java-backend-mvp`.
+
+Java now provides named HTTP endpoints for the connected application operations. The generic frontend `/api/rpc/{functionName}` gateway has been removed.
+
+However:
+- The existing JavaScript frontend remains.
+- Supabase Auth still manages the browser session.
+- Supabase Realtime still provides notification updates.
+- PostgreSQL tables, RLS policies and transactional functions remain.
+- Several sensitive writes are still performed by PostgreSQL functions called internally by Java.
+- The saved task-distribution operation still uses the protected database function; Java provides the preview algorithm.
+- The main application branch has not been replaced by this migration branch.
+
+The goal is not to remove database security. The goal is to move the application-facing backend work into understandable Java while keeping the existing database protections intact.
