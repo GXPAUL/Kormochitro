@@ -28,10 +28,14 @@ class TaskDistributionControllerTest {
     @Test
     void generatesTheParentAssignmentInJavaAndSendsItToDatabase() {
         UUID teamId = UUID.randomUUID();
+        String studentOne = UUID.randomUUID().toString();
+        String studentTwo = UUID.randomUUID().toString();
+        String studentThree = UUID.randomUUID().toString();
+
         List<Map<String, Object>> members = List.of(
-                Map.of("user_id", "student-one"),
-                Map.of("user_id", "student-two"),
-                Map.of("user_id", "student-three")
+                Map.of("user_id", studentOne),
+                Map.of("user_id", studentTwo),
+                Map.of("user_id", studentThree)
         );
 
         when(supabaseService.checkUser("Bearer test-token")).thenReturn("access-token");
@@ -69,6 +73,6 @@ class TaskDistributionControllerTest {
         }
 
         assertEquals(Set.of("A1", "A2", "A3"), codes);
-        assertEquals(Set.of("student-one", "student-two", "student-three"), assignees);
+        assertEquals(Set.of(studentOne, studentTwo, studentThree), assignees);
     }
 }
