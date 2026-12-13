@@ -358,11 +358,15 @@ Files:
 - `PortfolioController.java`
 - `PortfolioService.java`
 
-The teacher-facing portfolio endpoint requests the student's report data through the existing teacher-only database function.
+The teacher-facing portfolio endpoint now reads the report records through `TeacherPortfolioService`, then passes the assembled report to `PortfolioService.buildSummary(...)`.
+
+`TeacherPortfolioService` reads the teacher profile, the target student's visible profile, team membership, related teams and assignments, the student's tasks, submissions, reviews and sample portfolio entries. It builds the same report structure that the frontend already expects.
+
+These reads use the signed-in teacher's access token. PostgreSQL RLS limits visible student and team records to assignments that teacher is allowed to inspect. Java does not use a privileged database key or the old security-definer report function for this endpoint.
 
 `PortfolioService.buildSummary(...)` calculates the report summary in Java. It counts project/task activity and calculates skill levels from the number of completed tasks in each skill category.
 
-This means the database supplies the authorised source records, while Java calculates the summary returned to the existing report screen.
+The result is that Java now assembles the report and calculates its summary; PostgreSQL remains the source of the authorised records and enforces access.
 
 ## 13. Notifications and skill updates
 
