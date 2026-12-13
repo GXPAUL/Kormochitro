@@ -1,4 +1,4 @@
-name: Test and deploy Kormochitro to GitHub Pages
+name: Build and deploy Kormochitro to GitHub Pages
 
 on:
   push:
@@ -16,21 +16,34 @@ concurrency:
 
 jobs:
   test:
-    name: Run application tests
+    name: Test and build frontend
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run automated tests and syntax checks
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests and syntax checks
         run: npm test && npm run check
+      - name: Build frontend
+        run: npm run build
+        env:
+          VITE_JAVA_API_URL: ${{ vars.VITE_JAVA_API_URL }}
+      - name: Save built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: kormochitro-site
+          path: dist
+          retention-days: 1
 
   deploy:
     if: github.event_name != 'pull_request'
-    name: Publish static app
+    name: Publish static frontend
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -41,23 +54,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
       - name: Configure Pages
-        uses: actions/configure-pages@v6.0.0
-      - name: Prepare site artifact
-        run: |
-          rm -rf site
-          mkdir -p site
-          cp index.html .nojekyll site/
-          cp -R assets src site/
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/configure-pages@v5
+      - name: Download built site
+        uses: actions/download-artifact@v4
         with:
-          path: site
-          name: github-pages-${{ github.run_attempt }}
+          name: kormochitro-site
+          path: dist
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
       - name: Deploy to Pages
         id: deployment
-        uses: actions/deploy-pages@v5.0.1
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+        uses: actions/deploy-pages@v4
