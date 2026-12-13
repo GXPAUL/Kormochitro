@@ -260,6 +260,7 @@ public class SupabaseService {
     }
 
     public Object callRpc(String token, String functionName, Map<String, Object> parameters) {
+        checkFunction(functionName);
         checkSettings();
 
         try {
@@ -288,6 +289,39 @@ public class SupabaseService {
         } catch (Exception error) {
             throw new ApiException(502, "Could not contact the database service.");
         }
+    }
+
+    private void checkFunction(String functionName) {
+        String[] allowedFunctions = {
+                "create_flexible_team_task",
+                "request_task_handover",
+                "resolve_task_handover",
+                "log_task_progress",
+                "release_pending_task",
+                "reassign_team_task",
+                "add_team_task",
+                "add_team_task_parts",
+                "submit_task_with_evidence",
+                "cast_task_review_vote",
+                "teacher_override_task",
+                "create_task_plan",
+                "rebalance_pending_plan",
+                "lookup_assignment_by_code",
+                "list_joinable_teams",
+                "create_team_and_join",
+                "join_team_by_id",
+                "import_assignment_roster",
+                "save_team_task_distribution_java",
+                "get_teacher_student_portfolio"
+        };
+
+        for (String allowed : allowedFunctions) {
+            if (allowed.equals(functionName)) {
+                return;
+            }
+        }
+
+        throw new ApiException(404, "This database action is not available.");
     }
 
     private String readToken(String authorizationHeader) {
