@@ -1,11 +1,18 @@
-# Kormochitro v0.7.0 — Fixed task distribution acceptance
+# Kormochitro v0.8.1 — Assignment types and fixed task distribution
 
 **Live app:** https://gxpaul.github.io/Kormochitro/
 **Repository:** https://github.com/GXPAUL/Kormochitro
 
+## Teacher assignment type acceptance
+
+- [ ] Teacher sees exactly two assignment types: Presentation and Lab project.
+- [ ] Poster, Software project, Lab report and General are not offered for new assignments.
+- [ ] New assignments allow team sizes 3, 4 and 5 only.
+- [ ] Existing assignments still display and open correctly.
+
 ## Before testing
 
-- [ ] Apply `supabase/migrations/20261212220000_fixed_task_distribution.sql` in the connected Supabase SQL editor.
+- [ ] The connected Supabase project already has both migrations applied. On another database, apply `supabase/migrations/20261212220000_fixed_task_distribution.sql` followed by `supabase/migrations/20261213030000_teacher_assignment_types.sql` in the connected Supabase SQL editor.
 - [ ] Verify the migration completes successfully.
 - [ ] Deploy the GitHub Pages update after the main-branch commit is published.
 
