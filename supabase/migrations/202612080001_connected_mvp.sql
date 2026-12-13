@@ -570,6 +570,8 @@ $$;
 revoke all on all tables in schema public from anon, authenticated;
 grant select on public.profiles, public.assignments, public.teams, public.team_members,
   public.tasks, public.progress_updates, public.reviews, public.audit_log to authenticated;
+-- The login-by-id Edge Function resolves a student ID using its server-only key.
+grant select on public.profiles to service_role;
 grant update (full_name) on public.profiles to authenticated;
 grant insert, update, delete on public.assignments to authenticated;
 grant update (skills) on public.team_members to authenticated;
