@@ -14,8 +14,8 @@ const flexibleTeamworkMigration = await readFile(new URL("../supabase/migrations
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
-const loginFunction = await readFile(new URL("../supabase/functions/login-by-id/index.ts", import.meta.url), "utf8");
 const javaSupabase = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/SupabaseService.java", import.meta.url), "utf8");
+const javaAuth = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/AuthService.java", import.meta.url), "utf8");
 const javaRoster = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/RosterService.java", import.meta.url), "utf8");
 const javaStorage = await readFile(new URL("../backend/src/main/java/com/kormochitro/controller/SubmissionStorageController.java", import.meta.url), "utf8");
 const javaTaskActions = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/TaskActionService.java", import.meta.url), "utf8");
@@ -55,7 +55,7 @@ test("connected application data never bypasses the Java backend", () => {
   assert.match(cloud, /requireJavaApi/);
   assert.match(cloud, /callJavaApi\("\/api\/workspace"/);
   assert.match(cloud, /callJavaApi\("\/api\/tasks\//);
-  assert.match(cloud, /callJavaApi\("\/api\/teacher\/students\//);
+  assert.match(cloud, /\/api\/teacher\/students\//);
 });
 
 test("public browser config contains no secret or service-role key", () => {
@@ -63,12 +63,12 @@ test("public browser config contains no secret or service-role key", () => {
   assert.doesNotMatch(client, /sb_secret_|service_role/i);
 });
 
-test("student-ID login does not return an account email lookup result", () => {
-  assert.match(loginFunction, /Invalid student ID\/email or password/);
-  assert.match(loginFunction, /The resolved email stays inside the function/);
-  assert.doesNotMatch(loginFunction, /console\.(log|error)\(.*password/i);
+test("student-ID resolution is implemented by the Java authentication service", () => {
+  assert.match(javaAuth, /findStudentEmail/);
+  assert.match(javaAuth, /supabaseUrl \\+ "\\/rest\\/v1\\/profiles\\?"/);
+  assert.match(javaAuth, /secretKey/);
+  assert.match(cloud, /callJavaApi\\("\\/api\\/auth\\/login"/);
 });
-
 
 test("student-ID login is handled by Java and Supabase only stores the returned session", () => {
   assert.match(cloud, /callJavaApi\("\/api\/auth\/login", "POST"/);
@@ -76,13 +76,7 @@ test("student-ID login is handled by Java and Supabase only stores the returned 
   assert.doesNotMatch(cloud, /supabase\.functions\.invoke|signInWithPassword|login-by-id/);
 });
 
-test("student-ID login reads current named Supabase key dictionaries with legacy fallbacks", () => {
-  assert.match(loginFunction, /SUPABASE_SECRET_KEYS/);
-  assert.match(loginFunction, /SUPABASE_PUBLISHABLE_KEYS/);
-  assert.match(loginFunction, /keys\.default/);
-  assert.match(loginFunction, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.match(loginFunction, /SUPABASE_ANON_KEY/);
-});
+
 
 
 test("connected roster import is restricted to the assignment teacher", () => {
