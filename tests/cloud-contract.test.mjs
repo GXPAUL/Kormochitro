@@ -49,6 +49,15 @@ test("team and task mutations are routed through checked database functions", ()
   assert.match(migration, /p_decision is null or p_decision not in \('ACCEPT','RETURN'\)/i);
 });
 
+
+test("connected application data never bypasses the Java backend", () => {
+  assert.doesNotMatch(cloud, /supabase\\.(from|rpc|storage|functions)\\s*\\(/);
+  assert.match(cloud, /requireJavaApi/);
+  assert.match(cloud, /callJavaApi\\("\\/api\\/workspace"/);
+  assert.match(cloud, /callJavaApi\\("\\/api\\/tasks\\//);
+  assert.match(cloud, /callJavaApi\\("\\/api\\/teacher\\/students\\//);
+});
+
 test("public browser config contains no secret or service-role key", () => {
   assert.match(client, /sb_publishable_/);
   assert.doesNotMatch(client, /sb_secret_|service_role/i);
@@ -61,11 +70,10 @@ test("student-ID login does not return an account email lookup result", () => {
 });
 
 
-test("student-ID login surfaces the Edge Function response instead of a generic SDK error", () => {
-  assert.match(cloud, /response = result\.error\.context/);
-  assert.match(cloud, /response\.clone\(\)\.json\(\)/);
-  assert.match(cloud, /response\?\.status === 401/);
-  assert.match(cloud, /Student ID sign-in failed \(HTTP \$\{response\.status\}\)/);
+test("student-ID login is handled by Java and Supabase only stores the returned session", () => {
+  assert.match(cloud, /callJavaApi\("\/api\/auth\/login", "POST"/);
+  assert.match(cloud, /supabase\.auth\.setSession/);
+  assert.doesNotMatch(cloud, /supabase\.functions\.invoke|signInWithPassword|login-by-id/);
 });
 
 test("student-ID login reads current named Supabase key dictionaries with legacy fallbacks", () => {
@@ -95,9 +103,10 @@ test("connected roster import is restricted to the assignment teacher", () => {
   assert.doesNotMatch(app, /CSV roster import is still demo-only/);
 });
 
-test("connected roster client calls the validated import RPC", async () => {
+test("connected roster client sends CSV to the Java roster API", async () => {
   assert.match(cloud, /export async function importCloudRoster/);
-  assert.match(cloud, /rpc\("import_assignment_roster"/);
+  assert.match(cloud, /\/api\/assignments\/" \+ encodeURIComponent\(assignmentId\) \+ "\/roster/);
+  assert.match(javaRoster, /parseCsv/);
 });
 
 test("teacher inspection shows evidence and timestamped peer decisions without hour logging", () => {
@@ -218,11 +227,12 @@ test("student submission UI accepts common documents or a web link without a pro
   assert.match(app, /Submit a revised version/);
   assert.match(app, /function renderTaskSubmissions/);
   assert.doesNotMatch(app, /data-form="log-progress"/);
-  assert.match(cloud, /MAX_SUBMISSION_BYTES = 20 \* 1024 \* 1024/);
-  assert.match(cloud, /Mobile document providers can report an empty or generic MIME type/);
-  assert.doesNotMatch(cloud, /file\.type && file\.type !== mimeType/);
-  assert.match(cloud, /createSignedUrl\(row\.storage_path, 3600\)/);
-  assert.match(cloud, /submit_task_with_evidence/);
+  assert.match(cloud, /\/api\/submissions\/upload/);
+  assert.match(cloud, /\/submission/);
+  assert.match(javaStorage, /file.getSize\(\) > 20 \* 1024 \* 1024/);
+  assert.match(javaStorage, /fileTypes.get\(extension\)/);
+  assert.match(javaTaskActions, /isSubmissionMimeType/);
+  assert.doesNotMatch(cloud, /supabase\.storage/);
 });
 
 test("mobile Storage policies qualify the object path instead of the team's name", () => {
@@ -258,7 +268,7 @@ test("task reassignment keeps its team-lead and active-task boundaries and audit
   assert.doesNotMatch(update, /status\s*=|evidence\s*=|review_round\s*=/i);
   assert.match(body, /revoke all on function public\.reassign_team_task\(uuid,uuid,text\) from public, anon/i);
   assert.match(body, /grant execute on function public\.reassign_team_task\(uuid,uuid,text\) to authenticated/i);
-  assert.match(cloud, /export async function reassignCloudTask[\s\S]*rpc\("reassign_team_task"/);
+  assert.match(cloud, /export async function reassignCloudTask[\\s\\S]*\\/api\\/tasks\\//);
   assert.match(app, /await reassignCloudTask\(task\.id, newOwner, reason\)/);
 });
 
@@ -270,7 +280,7 @@ test("flexible task creation supports course-specific work, optional owners and 
   assert.match(flexibleTeamworkMigration, /v_assignee := nullif\(p_task->>'assignee_id',''\)::uuid/i);
   assert.match(flexibleTeamworkMigration, /case when v_assignee is null then 'Unassigned by team lead'/i);
   assert.match(flexibleTeamworkMigration, /grant execute on function public\.create_flexible_team_task\(uuid,jsonb\) to authenticated/i);
-  assert.match(cloud, /export async function createCloudFlexibleTask[\s\S]*rpc\("create_flexible_team_task"/);
+  assert.match(cloud, /export async function createCloudFlexibleTask[\\s\\S]*\\/tasks\\/flexible/);
   assert.match(app, /data-form="create-team-task"/);
   assert.match(app, /expectedResult/);
   assert.match(app, /Leave unassigned/);
@@ -307,7 +317,7 @@ test("notifications are persistent, recipient-scoped, event-driven and realtime-
   assert.match(flexibleTeamworkMigration, /notify_review_events/);
   assert.match(flexibleTeamworkMigration, /notify_handover_request/);
   assert.match(flexibleTeamworkMigration, /alter publication supabase_realtime add table public\.notifications/i);
-  assert.match(cloud, /from\("notifications"\)\.select/);
+  assert.match(cloud, /\\/api\\/notifications\\/read-all/);
   assert.match(cloud, /markCloudNotificationRead/);
   assert.match(app, /function renderNotifications/);
   assert.match(app, /function syncNotificationSubscription/);
