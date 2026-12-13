@@ -7,17 +7,18 @@ while (JAVA_API_URL.endsWith("/")) {
   JAVA_API_URL = JAVA_API_URL.substring(0, JAVA_API_URL.length - 1);
 }
 
-async function callJavaApi(path, method = "GET", body = null) {
-  const session = unwrap(await supabase.auth.getSession()).session;
+async function callJavaApi(path, method = "GET", body = null, authenticated = true) {
+  const headers = { "Accept": "application/json" };
 
-  if (!session?.access_token) {
-    throw new Error("Your session expired. Please sign in again.");
+  if (authenticated) {
+    const session = unwrap(await supabase.auth.getSession()).session;
+
+    if (!session?.access_token) {
+      throw new Error("Your session expired. Please sign in again.");
+    }
+
+    headers["Authorization"] = "Bearer " + session.access_token;
   }
-
-  const headers = {
-    "Accept": "application/json",
-    "Authorization": "Bearer " + session.access_token
-  };
 
   const options = { method, headers };
 
@@ -225,6 +226,26 @@ export async function loadCloudWorkspace(authUser) {
 
 export async function signInWithLoginId(loginId, password) {
   const identifier = String(loginId || "").trim();
+
+  if (JAVA_API_URL) {
+    const session = await callJavaApi("/api/auth/login", "POST", {
+      loginId: identifier,
+      password
+    }, false);
+
+    if (!session?.access_token || !session?.refresh_token) {
+      throw new Error(session?.error || "Login failed.");
+    }
+
+    const saved = await supabase.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token
+    });
+
+    if (saved.error) throw new Error(saved.error.message);
+    return saved.data.user;
+  }
+
   if (identifier.includes("@")) {
     const result = await supabase.auth.signInWithPassword({ email: identifier, password });
     if (result.error) throw new Error("Invalid student ID/email or password.");
@@ -264,6 +285,34 @@ export async function signInWithLoginId(loginId, password) {
 }
 
 export async function registerStudent({ loginId, name, email, password }) {
+  if (JAVA_API_URL) {
+    const result = await callJavaApi("/api/auth/register", "POST", {
+      loginId,
+      name,
+      email,
+      password
+    }, false);
+
+    if (result?.access_token && result?.refresh_token) {
+      const saved = await supabase.auth.setSession({
+        access_token: result.access_token,
+        refresh_token: result.refresh_token
+      });
+
+      if (saved.error) throw new Error(saved.error.message);
+
+      return {
+        user: saved.data.user,
+        session: saved.data.session
+      };
+    }
+
+    return {
+      user: result.user || null,
+      session: null
+    };
+  }
+
   const result = await supabase.auth.signUp({
     email: String(email).trim().toLowerCase(),
     password,
