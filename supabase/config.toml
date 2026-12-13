@@ -1,0 +1,2 @@
+# Kormochitro application API is provided by the Java Spring Boot backend.
+# Supabase is used for Auth, PostgreSQL, row-level security and Storage.
