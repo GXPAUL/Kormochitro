@@ -355,6 +355,14 @@ export async function joinCloudTeam(teamId) {
 }
 
 export async function saveCloudSkills(teamId, userId, skills) {
+  if (JAVA_API_URL) {
+    return callJavaApi(
+      "/api/teams/" + encodeURIComponent(teamId) + "/members/" + encodeURIComponent(userId) + "/skills",
+      "PATCH",
+      { skills }
+    );
+  }
+
   const result = await supabase.from("team_members").update({ skills }).eq("team_id", teamId).eq("user_id", userId);
   unwrap(result);
 }
@@ -480,12 +488,20 @@ export async function resolveCloudHandover(requestId, newAssigneeId, note) {
 }
 
 export async function markCloudNotificationRead(notificationId) {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/notifications/" + encodeURIComponent(notificationId) + "/read", "PATCH");
+  }
+
   return unwrap(await supabase.from("notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("id", notificationId));
 }
 
 export async function markAllCloudNotificationsRead(userId) {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/notifications/read-all/" + encodeURIComponent(userId), "PATCH");
+  }
+
   return unwrap(await supabase.from("notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("recipient_id", userId)
