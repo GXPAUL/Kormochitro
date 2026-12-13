@@ -334,7 +334,7 @@ This is a good example for explaining basic Java:
 - `Collections.shuffle` changes the order.
 - A validation check rejects unsupported team sizes or duplicate/empty member IDs.
 
-The Java service decides the randomized allocation. The new `save_team_task_distribution_java` database function checks the team lead, verifies that every current member and every parent task appears exactly once, and saves the parent rows, child tasks and audit record in one transaction. The older `generate_team_task_distribution` function remains available for the legacy direct-Supabase fallback. This keeps the database as the final authority for permissions and atomic saving.
+The Java service decides the randomized allocation. The new `save_team_task_distribution_java` database function checks the team lead, verifies that every current member and every parent task appears exactly once, and saves the parent rows, child tasks and audit record in one transaction. The older `generate_team_task_distribution` function may remain in the database migration history, but the current Java-only adapter does not call it. This keeps the database as the final authority for permissions and atomic saving.
 
 ## 10. Roster import: reading a CSV file
 
