@@ -38,6 +38,8 @@ public class WorkspaceAnalyticsService {
         List<Map<String, Object>> reviews = readMaps(workspace.get("reviews"));
         List<Map<String, Object>> audit = readMaps(workspace.get("audit"));
         List<Map<String, Object>> progress = readMaps(workspace.get("progress"));
+        List<Map<String, Object>> submissions = readMaps(workspace.get("submissions"));
+        List<Map<String, Object>> notifications = readMaps(workspace.get("notifications"));
 
         Map<String, Integer> teamCompletion = new HashMap<>();
         Map<String, Map<String, Object>> teamStatusCounts = new HashMap<>();
