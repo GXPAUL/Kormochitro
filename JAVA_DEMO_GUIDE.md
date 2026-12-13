@@ -157,9 +157,9 @@ Restart Vite after changing `.env.local`.
 
 The Java-generated task-distribution save endpoint requires the migration:
 
-`supabase/migrations/20261213060000_java_generated_task_distribution.sql`
+`supabase/migrations/20261213142441_java_generated_task_distribution.sql`
 
-Confirm that this migration has been applied to the Supabase project before demonstrating the save operation. The local Java preview and the saved database operation are separate: a working preview does not prove the database migration has been applied.
+This migration has been applied to the configured Supabase project and verified as version `20261213142441`. Do not reapply it there. The local Java preview and saved database operation are separate, so a working preview alone does not verify a different Supabase project.
 
 ## 7. Likely teacher questions
 
