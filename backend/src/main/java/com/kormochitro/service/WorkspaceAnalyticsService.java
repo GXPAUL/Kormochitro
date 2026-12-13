@@ -205,7 +205,65 @@ public class WorkspaceAnalyticsService {
         result.put("attentionItems", attentionItems);
         result.put("reportRows", reportRows);
         result.put("studentPortfolio", buildStudentPortfolio(userId, projects, tasks, progress, today));
+        result.put("acceptedResources", buildAcceptedResources(tasks, projects, submissions));
+        result.put("unreadNotificationCount", countUnreadNotifications(notifications));
         return result;
+    }
+
+    private List<Map<String, Object>> buildAcceptedResources(
+            List<Map<String, Object>> tasks,
+            List<Map<String, Object>> projects,
+            List<Map<String, Object>> submissions) {
+        Map<String, Map<String, Object>> projectById = new HashMap<>();
+        for (Map<String, Object> project : projects) {
+            projectById.put(text(project.get("id")), project);
+        }
+
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (Map<String, Object> task : tasks) {
+            if (!"COMPLETED".equals(task.get("status"))) {
+                continue;
+            }
+
+            Map<String, Object> project = projectById.get(text(task.get("projectId")));
+            if (project == null) {
+                continue;
+            }
+
+            for (Map<String, Object> submission : submissions) {
+                if (text(task.get("id")).equals(text(submission.get("taskId")))
+                        && number(task.get("reviewRound")) == number(submission.get("round"))) {
+                    Map<String, Object> resource = new HashMap<>();
+                    resource.put("task", task);
+                    resource.put("entry", submission);
+                    resource.put("project", project);
+                    result.add(resource);
+                }
+            }
+        }
+
+        Collections.sort(result, new Comparator<Map<String, Object>>() {
+            @Override
+            public int compare(Map<String, Object> first, Map<String, Object> second) {
+                Map<String, Object> firstEntry = readMap(first.get("entry"));
+                Map<String, Object> secondEntry = readMap(second.get("entry"));
+                return text(secondEntry.get("createdAt")).compareTo(text(firstEntry.get("createdAt")));
+            }
+        });
+
+        return result;
+    }
+
+    private int countUnreadNotifications(List<Map<String, Object>> notifications) {
+        int count = 0;
+        for (Map<String, Object> notification : notifications) {
+            Object readAt = notification.get("readAt");
+            if (readAt == null || text(readAt).isEmpty()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private Map<String, Object> buildStudentPortfolio(
