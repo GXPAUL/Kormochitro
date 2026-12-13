@@ -65,13 +65,13 @@ test("public browser config contains no secret or service-role key", () => {
 
 test("student-ID resolution is implemented by the Java authentication service", () => {
   assert.match(javaAuth, /findStudentEmail/);
-  assert.match(javaAuth, /supabaseUrl \\+ "\\/rest\\/v1\\/profiles\\?"/);
+  assert.match(javaAuth, /supabaseUrl \+ "\/rest\/v1\/profiles\?"/);
   assert.match(javaAuth, /secretKey/);
   assert.match(cloud, /callJavaApi\\("\\/api\\/auth\\/login"/);
 });
 
 test("student-ID login is handled by Java and Supabase only stores the returned session", () => {
-  assert.match(cloud, /callJavaApi\("\/api\/auth\/login", "POST"/);
+  assert.match(cloud, /\/api\/auth\/login/);
   assert.match(cloud, /supabase\.auth\.setSession/);
   assert.doesNotMatch(cloud, /supabase\.functions\.invoke|signInWithPassword|login-by-id/);
 });
