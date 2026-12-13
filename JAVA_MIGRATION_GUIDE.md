@@ -30,7 +30,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 
 The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.
 
-The frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
+The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
 ## Run locally
 
