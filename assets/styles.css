@@ -1442,3 +1442,387 @@ textarea { min-height: 92px; }
   .member-progress small { font-size: 12px; }
   .deadline-chip { gap: 4px 8px; padding: 7px 9px; }
 }
+
+/* Teacher-only graduate portfolio report */
+.student-portfolio-action {
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+}
+.portfolio-report-page {
+  display: grid;
+  gap: 16px;
+}
+.portfolio-report-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.portfolio-report-toolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.portfolio-report-document {
+  background: #fff;
+  border: 1px solid #e4e8f0;
+  border-radius: 18px;
+  padding: clamp(20px, 3vw, 36px);
+  box-shadow: 0 14px 40px rgba(27, 39, 65, .06);
+  color: #1e293b;
+}
+.portfolio-report-masthead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #e7ebf2;
+}
+.portfolio-report-masthead h1 {
+  margin: 8px 0 5px;
+  color: #172033;
+  font-size: clamp(30px, 4vw, 42px);
+  letter-spacing: -.04em;
+}
+.portfolio-report-masthead p {
+  margin: 0;
+  color: #657188;
+}
+.portfolio-report-stamp {
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+  padding: 12px 14px;
+  border: 1px solid #cbd6e8;
+  border-radius: 12px;
+  color: #345b83;
+  text-align: right;
+  background: #f5f8fc;
+}
+.portfolio-report-stamp b {
+  font-size: 11px;
+  letter-spacing: .09em;
+}
+.portfolio-report-stamp span {
+  color: #6b7890;
+  font-size: 11px;
+}
+.portfolio-sample-notice {
+  display: grid;
+  gap: 4px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #edcf91;
+  border-radius: 10px;
+  background: #fff9ec;
+  color: #805515;
+  font-size: 13px;
+}
+.portfolio-sample-notice span {
+  color: #806b49;
+  line-height: 1.5;
+}
+.portfolio-report-summary {
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-left: 3px solid #6379ad;
+  border-radius: 0 12px 12px 0;
+  background: #f6f8fc;
+}
+.portfolio-report-summary p {
+  margin: 8px 0 0;
+  color: #344158;
+  line-height: 1.7;
+}
+.portfolio-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.portfolio-report-metrics > div {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid #e8ecf3;
+  border-radius: 12px;
+}
+.portfolio-report-metrics span {
+  color: #7a8497;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.portfolio-report-metrics b {
+  color: #172033;
+  font-size: 27px;
+  line-height: 1.1;
+}
+.portfolio-report-metrics small {
+  color: #7a8497;
+  font-size: 11px;
+}
+.portfolio-report-section {
+  margin-top: 28px;
+}
+.portfolio-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.portfolio-section-heading h2 {
+  margin: 5px 0 4px;
+  color: #172033;
+  font-size: 22px;
+}
+.portfolio-section-heading p {
+  margin: 0;
+  color: #788399;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.portfolio-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.portfolio-skill-card {
+  padding: 15px;
+  border: 1px solid #e8ecf3;
+  border-radius: 12px;
+}
+.portfolio-skill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.portfolio-skill-head h3 {
+  margin: 0;
+  color: #243149;
+  font-size: 14px;
+}
+.portfolio-skill-head p {
+  margin: 4px 0 0;
+  color: #8992a2;
+  font-size: 11px;
+}
+.portfolio-skill-level {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 20px;
+  background: #eef2fa;
+  color: #425985;
+  font-size: 11px;
+  font-weight: 750;
+}
+.portfolio-skill-meter {
+  height: 7px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #edf0f5;
+}
+.portfolio-skill-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #7087ba;
+}
+.portfolio-skill-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  color: #758198;
+  font-size: 10px;
+}
+.portfolio-skill-meta b {
+  color: #42506a;
+}
+.portfolio-level-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 13px;
+  color: #778196;
+  font-size: 11px;
+}
+.portfolio-level-legend b {
+  color: #35425a;
+}
+.portfolio-project-type-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #6d7890;
+  font-size: 11px;
+}
+.portfolio-project-type-counts span {
+  padding: 6px 8px;
+  border: 1px solid #e5eaf2;
+  border-radius: 8px;
+}
+.portfolio-project-list {
+  display: grid;
+  gap: 13px;
+}
+.portfolio-project-card {
+  padding: 18px;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  break-inside: avoid;
+}
+.portfolio-project-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.portfolio-project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.portfolio-project-top h3 {
+  margin: 9px 0 4px;
+  color: #1e2b43;
+  font-size: 18px;
+}
+.portfolio-project-top p {
+  margin: 0;
+  color: #788399;
+  font-size: 12px;
+}
+.portfolio-project-count {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 2px;
+  min-width: 76px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f5f7fb;
+  text-align: center;
+}
+.portfolio-project-count b {
+  color: #263956;
+  font-size: 18px;
+}
+.portfolio-project-count small {
+  color: #8a93a3;
+  font-size: 10px;
+}
+.portfolio-project-topic {
+  margin-top: 14px;
+  color: #394761;
+  font-size: 13px;
+  font-weight: 750;
+}
+.portfolio-project-card > p {
+  margin: 8px 0 0;
+  color: #67748a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.portfolio-project-card .portfolio-role {
+  color: #34445f;
+}
+.portfolio-contribution {
+  padding-left: 12px;
+  border-left: 2px solid #d7deea;
+}
+.portfolio-tech-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 11px;
+}
+.portfolio-tech-chip {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #f0f3f8;
+  color: #64718a;
+  font-size: 10px;
+}
+.portfolio-task-table {
+  margin-top: 13px;
+  overflow-x: auto;
+}
+.portfolio-task-table .data-table {
+  min-width: 520px;
+}
+.portfolio-task-table .data-table th,
+.portfolio-task-table .data-table td {
+  padding: 8px 10px;
+}
+.portfolio-project-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 11px;
+  color: #8992a2;
+  font-size: 10px;
+}
+.portfolio-report-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 26px;
+  padding-top: 13px;
+  border-top: 1px solid #e7ebf2;
+  color: #8a93a3;
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .portfolio-report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portfolio-skill-grid { grid-template-columns: 1fr; }
+  .portfolio-report-masthead { flex-direction: column; }
+  .portfolio-report-stamp { text-align: left; }
+  .portfolio-section-heading { align-items: flex-start; flex-direction: column; }
+}
+@media (max-width: 520px) {
+  .student-portfolio-action { justify-content: stretch; }
+  .student-portfolio-action button { width: 100%; }
+  .portfolio-report-toolbar { align-items: stretch; flex-direction: column; }
+  .portfolio-report-toolbar > div { display: grid; grid-template-columns: 1fr 1fr; }
+  .portfolio-report-document { padding: 17px; }
+  .portfolio-report-metrics b { font-size: 23px; }
+  .portfolio-project-top { flex-direction: column; }
+  .portfolio-project-count { min-width: 90px; text-align: left; }
+  .portfolio-report-footer { flex-direction: column; }
+}
+@media print {
+  @page { size: A4; margin: 13mm; }
+  body * { visibility: hidden !important; }
+  .portfolio-report-document,
+  .portfolio-report-document * { visibility: visible !important; }
+  .portfolio-report-document {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #111827 !important;
+  }
+  .no-print { display: none !important; }
+  .portfolio-report-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .portfolio-skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .portfolio-project-card,
+  .portfolio-skill-card,
+  .portfolio-report-summary,
+  .portfolio-report-metrics > div { break-inside: avoid; page-break-inside: avoid; }
+  .portfolio-project-card { padding: 12px !important; }
+  .portfolio-report-document h1 { font-size: 30px !important; }
+  .portfolio-report-section { margin-top: 20px !important; }
+  .portfolio-report-document a { color: #111827 !important; text-decoration: none !important; }
+}
