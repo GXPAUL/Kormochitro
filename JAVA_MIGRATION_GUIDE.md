@@ -42,11 +42,11 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | POST /api/handovers/{requestId}/resolve | Validates and resolves a task handover through Java |
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
 | POST /api/teams/{teamId}/task-distribution | Generates the parent-task-to-member allocation in Java, then uses a checked database function to save it atomically |
-| GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |
+| GET /api/teacher/students/{studentId}/portfolio | Collects the teacher-visible student records through RLS-protected reads and calculates the report summary in Java |
 
-The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint now reads the current team members and generates the randomized parent-task allocation in Java. PostgreSQL verifies the team lead, membership, unique assignments and template before saving all parent tasks, child tasks and the audit record in one transaction. The teacher portfolio endpoint now assembles the report data in `TeacherPortfolioService` using normal RLS-protected table reads with the teacher's access token. `PortfolioService` calculates the summary in Java. The previous portfolio RPC is no longer used by the Java endpoint.
+The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint now reads the current team members and generates the randomized parent-task allocation in Java. PostgreSQL verifies the team lead, membership, unique assignments and template before saving all parent tasks, child tasks and the audit record in one transaction. The teacher portfolio endpoint assembles report data in `TeacherPortfolioService` using normal RLS-protected table reads with the teacher's access token. `PortfolioService` calculates the summary in Java. The previous portfolio RPC is no longer used by the Java endpoint.
 
-The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. The workspace response also contains Java-calculated dashboard analytics: team completion, member task loads, sorted task votes, the signed-in user's review queue, teacher attention alerts and assignment report rows. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
+The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. The workspace response also contains Java-calculated dashboard analytics: team completion and status counts, member task loads, review history and queue, teacher attention alerts, assignment report rows and totals, student portfolio metrics, accepted resources, unread notification totals and open handover grouping. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
 ## Run locally
 
@@ -117,6 +117,40 @@ The active application flows now send their connected feature operations through
 Java now performs request validation, feature orchestration, teacher portfolio data assembly and selected application calculations. Assignment creation validation and join-code generation are kept in a dedicated `AssignmentService`, with `AssignmentController` focused on HTTP handling. PostgreSQL remains responsible for the underlying tables, RLS policies and many protected transactional writes. Java calls the specific database functions required by each service using the signed-in user's token. The generic public `/api/rpc/{functionName}` gateway has been removed.
 
 Private evidence file upload and removal are routed through Java, while Supabase Storage remains the private file store. Java now generates the allocation used by the saved task-distribution operation. The database function `save_team_task_distribution_java` performs the final validation and atomic save; the older `generate_team_task_distribution` function remains for the legacy direct-Supabase fallback.
+
+### PostgreSQL functions that Java still calls
+
+These functions are not exposed as a generic browser RPC. Java's `SupabaseService` has an explicit allowlist, and the frontend calls named Java endpoints. The functions below are the remaining database transaction/security boundary.
+
+| Database function | Why it remains in PostgreSQL |
+|---|---|
+| `lookup_assignment_by_code` | Performs a controlled assignment-code lookup with persistent per-user rate limiting. |
+| `list_joinable_teams` | Allows a student who is not yet a team member to see eligible teams without opening unrestricted team reads. |
+| `create_team_and_join` | Creates the team and initial membership atomically while checking eligibility and capacity. |
+| `join_team_by_id` | Checks membership, eligibility and capacity and writes membership as one protected operation. |
+| `import_assignment_roster` | Verifies the real student accounts and emails, checks capacity and writes roster/team/membership/audit data atomically. |
+| `create_task_plan` | Saves a multi-task plan as one transaction after checking team permissions and plan rules. |
+| `rebalance_pending_plan` | Updates multiple pending task assignments atomically without disturbing active work. |
+| `save_team_task_distribution_java` | Validates and saves generated parent tasks, child tasks and the audit record atomically. |
+| `create_flexible_team_task` | Checks teacher/team permissions and creates the flexible task safely. |
+| `add_team_task` | Adds an extra task with the correct team and ownership checks. |
+| `add_team_task_parts` | Adds multiple task parts together so a partial write cannot leave an incomplete task. |
+| `release_pending_task` | Checks task state and permissions before releasing a pending task. |
+| `reassign_team_task` | Checks current task state and membership before changing its assignee. |
+| `log_task_progress` | Verifies task ownership and records progress consistently. |
+| `request_task_handover` | Checks the current assignee and creates a valid handover request. |
+| `resolve_task_handover` | Checks who may resolve the request and changes handover/task state atomically. |
+| `submit_task_with_evidence` | Checks submission ownership and review state while saving the submission. |
+| `cast_task_review_vote` | Enforces reviewer eligibility, round rules and duplicate-vote prevention. |
+| `teacher_override_task` | Enforces teacher authority and valid task-state transitions. |
+
+The Java service performs understandable input validation before calling these functions. PostgreSQL remains the final authority for database-side permissions, state transitions and multi-row atomicity. That division is intentional: Java owns the application workflow, while PostgreSQL protects the data at the transaction boundary.
+
+### Which remaining functions could move later?
+
+- The assignment-code and joinable-team reads are the strongest candidates for a future Java rewrite, but only after equivalent rate limiting and a safe RLS-aware read path exist.
+- The multi-row write functions should not be replaced by a sequence of ordinary Java REST calls. That would create partial-save risks. A Java implementation would need a real database transaction and equivalent locking/permission checks.
+- RLS helper functions and authentication/profile triggers are database security infrastructure, not ordinary application business logic. They should remain in PostgreSQL unless there is a carefully designed replacement.
 
 ### What remains
 
