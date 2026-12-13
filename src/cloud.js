@@ -22,8 +22,12 @@ async function callJavaApi(path, method = "GET", body = null) {
   const options = { method, headers };
 
   if (body !== null) {
-    headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(body);
+    if (body instanceof FormData) {
+      options.body = body;
+    } else {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
   }
 
   const response = await fetch(JAVA_API_URL + path, options);
@@ -554,19 +558,32 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
     const extension = fileName.split(".").pop()?.toLowerCase();
     mimeType = FILE_TYPES[extension];
     if (!mimeType) throw new Error("Supported files: PDF, DOC/DOCX, PPT/PPTX, ODT and ODP.");
-    // Mobile document providers can report an empty or generic MIME type.
-    // Validate the supported extension, then send the matching bucket MIME type.
-    const sessionResult = await supabase.auth.getSession();
-    const session = unwrap(sessionResult).session;
-    if (!session?.user?.id) throw new Error("Your session expired. Please sign in again.");
-    const uniqueName = `${crypto.randomUUID()}.${extension}`;
-    storagePath = `${project.assignmentId}/${project.id}/${task.id}/${session.user.id}/${uniqueName}`;
-    const upload = await supabase.storage.from(SUBMISSION_BUCKET).upload(storagePath, file, {
-      cacheControl: "3600",
-      contentType: mimeType,
-      upsert: false
-    });
-    unwrap(upload);
+    if (JAVA_API_URL) {
+      const uploadData = new FormData();
+      uploadData.append("assignmentId", project.assignmentId);
+      uploadData.append("teamId", project.id);
+      uploadData.append("taskId", task.id);
+      uploadData.append("file", file, fileName);
+
+      const upload = await callJavaApi("/api/submissions/upload", "POST", uploadData);
+      storagePath = upload.storagePath;
+      fileName = upload.fileName;
+      mimeType = upload.mimeType;
+    } else {
+      // Mobile document providers can report an empty or generic MIME type.
+      // Validate the supported extension, then send the matching bucket MIME type.
+      const sessionResult = await supabase.auth.getSession();
+      const session = unwrap(sessionResult).session;
+      if (!session?.user?.id) throw new Error("Your session expired. Please sign in again.");
+      const uniqueName = `${crypto.randomUUID()}.${extension}`;
+      storagePath = `${project.assignmentId}/${project.id}/${task.id}/${session.user.id}/${uniqueName}`;
+      const upload = await supabase.storage.from(SUBMISSION_BUCKET).upload(storagePath, file, {
+        cacheControl: "3600",
+        contentType: mimeType,
+        upsert: false
+      });
+      unwrap(upload);
+    }
   }
 
   try {
@@ -586,8 +603,16 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
     return unwrap(await supabase.rpc("submit_task_with_evidence", parameters));
   } catch (error) {
     if (storagePath) {
-      const cleanup = await supabase.storage.from(SUBMISSION_BUCKET).remove([storagePath]);
-      if (cleanup.error) console.warn("Could not remove an unsubmitted evidence file:", cleanup.error.message);
+      if (JAVA_API_URL) {
+        try {
+          await callJavaApi("/api/submissions/upload", "DELETE", { storagePath });
+        } catch (cleanupError) {
+          console.warn("Could not remove an unsubmitted evidence file:", cleanupError.message);
+        }
+      } else {
+        const cleanup = await supabase.storage.from(SUBMISSION_BUCKET).remove([storagePath]);
+        if (cleanup.error) console.warn("Could not remove an unsubmitted evidence file:", cleanup.error.message);
+      }
     }
     throw error;
   }
