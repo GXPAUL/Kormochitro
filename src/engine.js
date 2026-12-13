@@ -198,6 +198,10 @@ export function submitTask(s, task, user, submission) {
 }
 
 export function reviewQueue(s, user) {
+  if (Array.isArray(s.javaAnalytics?.reviewQueueTaskIds)) {
+    const ready = new Set(s.javaAnalytics.reviewQueueTaskIds);
+    return s.tasks.filter(task => ready.has(task.id));
+  }
   const projects = getUserProjects(s, user.id);
   return s.tasks.filter(task => {
     if (task.status !== "IN_REVIEW" || task.assigneeId === user.id || !projects.some(p => p.id === task.projectId)) return false;
@@ -249,6 +253,9 @@ export function teacherDecision(s, task, teacher, decision, note) {
 }
 
 export function attentionItems(s, teacherId) {
+  if (teacherId === s.sessionUserId && Array.isArray(s.javaAnalytics?.attentionItems)) {
+    return s.javaAnalytics.attentionItems;
+  }
   const items = [];
   const now = Date.now();
   const today = todayISO();
@@ -299,6 +306,8 @@ function shuffled(items) {
 }
 
 export function memberTaskLoad(s, project) {
+  const javaLoads = s.javaAnalytics?.memberTaskLoads?.[project.id];
+  if (Array.isArray(javaLoads)) return javaLoads;
   const tasks = tasksForProject(s, project.id);
   return project.memberIds.map(userId => {
     const mine = tasks.filter(task => task.assigneeId === userId);
@@ -398,11 +407,17 @@ export function reassignTask(s, task, user, newAssigneeId, reason = "") {
 }
 
 export function teamCompletion(s, project) {
+  const javaCompletion = s.javaAnalytics?.teamCompletion;
+  if (javaCompletion && Object.prototype.hasOwnProperty.call(javaCompletion, project.id)) {
+    return javaCompletion[project.id];
+  }
   const tasks = tasksForProject(s, project.id);
   if (!tasks.length) return 0;
   return Math.round(tasks.filter(t => t.status === "COMPLETED").length / tasks.length * 100);
 }
 export function taskVotes(s, task) {
+  const javaVotes = s.javaAnalytics?.taskVotes?.[task.id];
+  if (Array.isArray(javaVotes)) return javaVotes;
   return s.reviews.filter(r => r.taskId === task.id).sort((a, b) => a.round - b.round || a.createdAt.localeCompare(b.createdAt));
 }
 export function progressForTask(s, task) {
@@ -410,6 +425,10 @@ export function progressForTask(s, task) {
 }
 
 export function reportRows(s, assignmentId) {
+  const javaRows = s.javaAnalytics?.reportRows;
+  if (javaRows && Object.prototype.hasOwnProperty.call(javaRows, assignmentId)) {
+    return javaRows[assignmentId];
+  }
   const projects = s.projects.filter(project => project.assignmentId === assignmentId);
   const rows = [];
   for (const project of projects) {
