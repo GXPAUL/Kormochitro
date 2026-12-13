@@ -380,7 +380,7 @@ The result is that Java now assembles the report and calculates its summary; Pos
 
 ## 13. Notifications and skill updates
 
-File: `WorkspaceActionController.java` and the workspace action service classes.
+File: `WorkspaceActionController.java`. This controller currently uses `SupabaseService` directly; there is no separate workspace-action service class.
 
 Java provides named endpoints to:
 - Update a team member's skills.
@@ -618,3 +618,51 @@ A useful explanation for a presentation is:
 > We moved the application-facing backend operations into Java using Spring Boot. The Java controllers receive requests, services validate and coordinate the work, and Supabase remains our authentication and database platform. PostgreSQL still enforces row-level security and performs selected multi-row transactions atomically. This avoids weakening the existing security just to claim that every database operation is Java.
 
 Do not say that the entire application is written in Java. The frontend is still JavaScript, Supabase Auth still manages the browser session, and some protected database operations remain PostgreSQL functions called through Java.
+
+
+---
+
+## 23. Source-code map for quick teacher questions
+
+The separate **SYSTEM_ARCHITECTURE_AND_CODE_MAP.md** is the detailed reference for the whole system. It includes architecture and UML diagrams, the full backend source tree, Java line ranges, API routes, frontend handoff, database migrations and test coverage.
+
+Use this quick map when opening the code:
+
+| Teacher asks about… | Open this file |
+|---|---|
+| Where Java starts | `KormochitroApplication.java` |
+| How an API URL is connected | A controller in `controller/` |
+| Where input is checked | The feature service in `service/` |
+| How Supabase is called | `SupabaseService.java` |
+| Student ID login | `AuthController.java` → `AuthService.java` |
+| Creating an assignment | `AssignmentController.java` → `AssignmentService.java` |
+| Joining a team | `TeamController.java` → `TeamService.java` |
+| Creating/rebalancing task plans | `TaskPlanController.java` → `TaskPlanService.java` |
+| Progress, submissions, reviews and handovers | `TaskActionController.java` → `TaskActionService.java` |
+| Random task allocation | `TaskDistributionController.java` → `TaskDistributionService.java` |
+| Dashboard numbers and teacher alerts | `WorkspaceAnalyticsService.java` |
+| Loading database rows into the app format | `WorkspaceService.java` |
+| Student portfolio report | `PortfolioController.java` → `TeacherPortfolioService.java` → `PortfolioService.java` |
+| CSV roster import | `RosterImportController.java` → `RosterService.java` |
+| Private evidence upload | `SubmissionStorageController.java` → `SupabaseService.java` |
+| Error handling | `ApiException.java` and `ApiExceptionHandler.java` |
+| Database tables and security | `supabase/migrations/` |
+
+## 24. Important OOP relationship clarification
+
+The four OOP pillars are not all represented by a custom class hierarchy:
+
+- **Encapsulation:** private fields with getters/setters in AuthRequest and the task-distribution model classes.
+- **Abstraction:** services provide named methods; callers do not need to know the whole internal workflow.
+- **Inheritance:** ApiException extends RuntimeException.
+- **Polymorphism:** CorsConfig implements WebMvcConfigurer; Comparator implementations override compare.
+
+The task hierarchy uses **composition**: DistributionPlan contains ParentTask objects, and ParentTask contains TaskDefinition objects. The word “ParentTask” does not mean a Java superclass.
+
+For the full UML relationship diagram and detailed file map, use **SYSTEM_ARCHITECTURE_AND_CODE_MAP.md**.
+
+## 25. Current backend boundary — what to say accurately
+
+The connected application API and feature logic run through Java/Spring Boot on this branch. The frontend remains JavaScript. Supabase Auth manages the browser session, Supabase PostgreSQL stores the data and enforces RLS, and Supabase Storage holds private evidence files. Selected database functions still perform final permission checks and atomic multi-row operations when called by Java.
+
+The automated branch checks have passed, but that does not by itself prove that every real teacher/student workflow has been tested against live accounts. The backend must be configured and running locally for the connected local demonstration.
