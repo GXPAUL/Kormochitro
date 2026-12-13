@@ -519,9 +519,10 @@ function renderStudentTeamDetail(s, project, user) {
   const allocation = (s.taskDistributions || []).find(item => item.teamId === project.id);
   const loads = memberTaskLoad(s, project);
   const completion = teamCompletion(s, project);
-  const openRequests = (s.handoverRequests || []).filter(request =>
-    request.status === "OPEN" && tasks.some(task => task.id === request.taskId)
-  );
+  const openRequests = s.javaAnalytics?.openHandoverRequestsByTeam?.[project.id]
+    || (s.handoverRequests || []).filter(request =>
+      request.status === "OPEN" && tasks.some(task => task.id === request.taskId)
+    );
   const requestForTask = taskId => openRequests.find(request => request.taskId === taskId);
   const taskTypeLabels = { CODE: "Coding", DESIGN: "Design", DOCUMENT: "Writing / research", CALCULATION: "Calculation", PRESENTATION: "Presentation", OTHER: "General" };
   const javaStatus = s.javaAnalytics?.teamStatusCounts?.[project.id];
