@@ -21,6 +21,8 @@ export function getPortfolioSkillLevel(completedTaskCount) {
 }
 
 export function buildStudentPortfolioSummary(report) {
+  if (report?.javaSummary) return report.javaSummary;
+
   const student = report?.student || {};
   const projects = [
     ...(Array.isArray(report?.projects) ? report.projects : []).map(project => ({ ...project, isDemo: false })),
