@@ -11,9 +11,12 @@ import java.util.Map;
 public class WorkspaceService {
 
     private final SupabaseService supabaseService;
+    private final WorkspaceAnalyticsService workspaceAnalyticsService;
 
-    public WorkspaceService(SupabaseService supabaseService) {
+    public WorkspaceService(SupabaseService supabaseService,
+                            WorkspaceAnalyticsService workspaceAnalyticsService) {
         this.supabaseService = supabaseService;
+        this.workspaceAnalyticsService = workspaceAnalyticsService;
     }
 
     public Map<String, Object> loadWorkspace(String userId, String token) {
@@ -53,6 +56,7 @@ public class WorkspaceService {
         workspace.put("notifications", mapNotifications(notifications));
         workspace.put("handoverRequests", mapHandovers(handovers));
         workspace.put("connected", true);
+        workspace.put("javaAnalytics", workspaceAnalyticsService.buildAnalytics(workspace, userId));
 
         return workspace;
     }
