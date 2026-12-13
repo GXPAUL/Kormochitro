@@ -391,6 +391,10 @@ The workspace service loads the user's allowed records and passes the mapped wor
 - The signed-in student's review queue, excluding their own tasks and tasks they have already reviewed in the current round.
 - Teacher attention alerts for overdue tasks, stalled work and slow reviews.
 - Assignment report rows, including first-time completion, on-time completion, reviews given and attention flags.
+- Per-team counts for accepted, in-progress, in-review and pending tasks.
+- The signed-in student's open tasks, near-deadline/overdue tasks and first-time acceptance percentage.
+
+The same report rows feed the teacher's student-record summary. In connected mode, the student dashboard uses Java's open/accepted task lists, and the team page uses Java's status counts. The local demo keeps its JavaScript calculations.
 
 The results are returned in the workspace field called `javaAnalytics`. The same service also builds the signed-in student's basic portfolio data: assigned tasks, completed tasks, total logged hours, assignment count and skill records showing declared, submitted, verified and first-time work. In connected mode, `portfolioForUser` reads those Java results; the browser retains the original calculation for local demo mode.
 
