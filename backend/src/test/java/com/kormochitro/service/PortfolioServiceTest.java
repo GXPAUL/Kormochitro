@@ -112,12 +112,12 @@ class PortfolioServiceTest {
         List<Map<String, Object>> skills = (List<Map<String, Object>>) summary.get("skills");
 
         assertEquals(2, skills.size());
-        assertEquals("CODE", skills.get(0).get("taskType"));
-        assertEquals(1, skills.get(0).get("recordedCount"));
-        assertEquals(0, skills.get(0).get("sampleCount"));
-        assertEquals("DESIGN", skills.get(1).get("taskType"));
-        assertEquals(0, skills.get(1).get("recordedCount"));
-        assertEquals(1, skills.get(1).get("sampleCount"));
+        assertEquals("DESIGN", skills.get(0).get("taskType"));
+        assertEquals(0, skills.get(0).get("recordedCount"));
+        assertEquals(1, skills.get(0).get("sampleCount"));
+        assertEquals("CODE", skills.get(1).get("taskType"));
+        assertEquals(1, skills.get(1).get("recordedCount"));
+        assertEquals(0, skills.get(1).get("sampleCount"));
     }
 
     @Test
