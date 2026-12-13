@@ -236,6 +236,14 @@ The assignment controller receives the teacher's request. It checks the authenti
 
 `TeamService.lookupAssignment(...)` uses the submitted join code to find the assignment and its joinable teams.
 
+### Assignment creation
+
+`AssignmentController` now has a small job: verify the bearer token, get the teacher ID from the authenticated Supabase user and pass the request to `AssignmentService`.
+
+`AssignmentService` checks the title, real calendar dates, allowed team size and assignment type. It creates the join code and prepares the database fields before saving through `SupabaseService`.
+
+The teacher ID is taken from the verified token, not from a value the browser is allowed to choose. The date check uses Java's `LocalDate`, so invalid dates such as February 30 are rejected.
+
 ### Team creation and joining
 
 `TeamService.createTeam(...)` checks the team name and topic before calling the database function.
