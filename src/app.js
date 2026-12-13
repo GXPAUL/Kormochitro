@@ -414,11 +414,13 @@ function renderPresentation(s, user) {
   const tasks = tasksForProject(s, project.id);
   const members = membersForProject(s, project);
   const completion = teamCompletion(s, project);
+  const memberLoads = memberTaskLoad(s, project);
   const rows = members.map(member => {
-    const mine = tasks.filter(task => task.assigneeId === member.id);
-    const done = mine.filter(task => task.status === "COMPLETED").length;
-    const percent = mine.length ? Math.round(done / mine.length * 100) : 0;
-    return '<tr><td><b>' + esc(member.name) + '</b><small>' + (member.id === project.createdBy ? "Team lead" : "Member") + '</small></td><td>' + done + '/' + mine.length + '</td><td><div class="progress-track"><span style="width:' + percent + '%"></span></div>' + percent + '%</td></tr>';
+    const load = memberLoads.find(item => item.userId === member.id);
+    const done = load?.completed || 0;
+    const assigned = load?.assigned || 0;
+    const percent = load?.percent || 0;
+    return '<tr><td><b>' + esc(member.name) + '</b><small>' + (member.id === project.createdBy ? "Team lead" : "Member") + '</small></td><td>' + done + '/' + assigned + '</td><td><div class="progress-track"><span style="width:' + percent + '%"></span></div>' + percent + '%</td></tr>';
   }).join("");
   const evidence = tasks.filter(task => task.evidence || (s.submissions || []).some(entry => entry.taskId === task.id)).map(task => '<div class="evidence-row"><span class="evidence-check">✓</span><div><b>' + esc(task.title) + '</b><small>' + esc(fullName(s, task.assigneeId)) + ' · ' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</small>' + renderTaskSubmissions(s, task) + '</div></div>').join("");
   return pageHeading("TEACHER WORKSPACE", "Progress", "Accepted work and assigned task completion, without self-reported hours.", assignmentSelect) +
@@ -444,10 +446,11 @@ function renderMyWork(s, user) {
   const active = tasks.length ? '<div class="work-list">' + tasks.map(task => workRow(s, task, "mine")).join("") + '</div>' : empty("Your task list is clear", "When your team distributes work, your assigned tasks will show up here.");
   const pendingReview = review.length ? '<div class="work-list">' + review.map(task => workRow(s, task, "review")).join("") + '</div>' : empty("No reviews waiting", "Teammates' submissions that need your vote will appear here.");
   const progress = projects.map(project => {
-    const mine = tasksForProject(s, project.id).filter(task => task.assigneeId === user.id);
-    const done = mine.filter(task => task.status === "COMPLETED").length;
-    const percent = mine.length ? Math.round(done / mine.length * 100) : 0;
-    return '<section class="panel project-progress"><div class="panel-title-row"><div><h3>' + esc(project.name) + '</h3><p>' + esc(project.topic) + '</p></div><b>' + percent + '%</b></div><div class="progress-track"><span style="width:' + percent + '%"></span></div><small>' + done + ' of ' + mine.length + ' assigned tasks accepted</small></section>';
+    const load = memberTaskLoad(s, project).find(item => item.userId === user.id);
+    const assigned = load?.assigned || 0;
+    const done = load?.completed || 0;
+    const percent = load?.percent || 0;
+    return '<section class="panel project-progress"><div class="panel-title-row"><div><h3>' + esc(project.name) + '</h3><p>' + esc(project.topic) + '</p></div><b>' + percent + '%</b></div><div class="progress-track"><span style="width:' + percent + '%"></span></div><small>' + done + ' of ' + assigned + ' assigned tasks accepted</small></section>';
   }).join("");
   return pageHeading("STUDENT WORKSPACE", "Good " + greeting() + ", " + user.name.split(" ")[0], "Your tasks, team progress and reviews — all in one place.", '<span class="soft-stat">' + tasks.length + ' open tasks</span>') +
     '<div class="mywork-stats"><div><span>MY OPEN TASKS</span><b>' + tasks.length + '</b><small>Across your teams</small></div><div><span>REVIEW NEEDED</span><b>' + review.length + '</b><small>Waiting for your vote</small></div><div><span>ACCEPTED WORK</span><b>' + ownTasks(s, user).filter(task => task.status === "COMPLETED").length + '</b><small>Across your teams</small></div></div>' +
