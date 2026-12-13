@@ -37,6 +37,15 @@ class WorkspaceAnalyticsServiceTest {
         assertEquals(0, statusCounts.get("pending"));
         assertEquals(4, statusCounts.get("taskCount"));
 
+        Map<String, Object> assignmentSummaries =
+                (Map<String, Object>) result.get("assignmentSummaries");
+        Map<String, Object> assignmentSummary =
+                (Map<String, Object>) assignmentSummaries.get("assignment-one");
+        assertEquals(1, assignmentSummary.get("teamCount"));
+        assertEquals(2, assignmentSummary.get("studentCount"));
+        assertEquals(4, assignmentSummary.get("taskCount"));
+        assertEquals(1, assignmentSummary.get("completedTaskCount"));
+
         Map<String, List<Map<String, Object>>> loads =
                 (Map<String, List<Map<String, Object>>>) result.get("memberTaskLoads");
         assertEquals(2, loads.get("team-one").size());
