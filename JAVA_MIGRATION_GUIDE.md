@@ -22,7 +22,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
 | GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function |
 
-The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution.\n\nThe frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
+The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.\n\nThe frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
 ## Run locally
 
@@ -68,14 +68,14 @@ We are intentionally using basic Java syntax. There is no Lombok, Java record, S
 
 ## Important current limitation
 
-This is the first migration slice, not a complete Java replacement. The current frontend still uses its existing Supabase adapter for the other features. The new Java endpoints have not been connected to the live frontend or deployed.
+This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. All other operations still use the existing Supabase adapter.
 
 Next migration work:
 
-1. Connect task distribution and portfolio frontend calls to the Java API.
-2. Move portfolio skill-level and summary calculations into Java.
-3. Move assignment, team and task operations.
-4. Move evidence submission, peer review, teacher decisions, notifications and roster import.
+1. Configure and deploy the Java service, then enable `VITE_JAVA_API_URL` for the frontend.
+2. Move assignment, team and task operations into Java API endpoints.
+3. Move evidence submission, peer review, teacher decisions, notifications and roster import.
+4. Move the remaining workspace reads and authentication helper calls.
 5. Complete student and teacher acceptance tests before switching the deployed frontend.
 
 Keep the existing Supabase migrations and database functions until each corresponding Java integration is tested. Do not disable RLS to make the Java code easier.
