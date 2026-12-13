@@ -76,6 +76,7 @@ public class WorkspaceAnalyticsService {
                 load.put("assigned", assigned);
                 load.put("completed", memberCompleted);
                 load.put("open", assigned - memberCompleted);
+                load.put("percent", assigned == 0 ? 0 : Math.round(memberCompleted * 100.0f / assigned));
                 loads.add(load);
             }
 
