@@ -51,11 +51,11 @@ test("team and task mutations are routed through checked database functions", ()
 
 
 test("connected application data never bypasses the Java backend", () => {
-  assert.doesNotMatch(cloud, /supabase\\.(from|rpc|storage|functions)\\s*\\(/);
+  assert.doesNotMatch(cloud, /supabase\.(from|rpc|storage|functions)\s*\(/);
   assert.match(cloud, /requireJavaApi/);
-  assert.match(cloud, /callJavaApi\\("\\/api\\/workspace"/);
-  assert.match(cloud, /callJavaApi\\("\\/api\\/tasks\\//);
-  assert.match(cloud, /callJavaApi\\("\\/api\\/teacher\\/students\\//);
+  assert.match(cloud, /callJavaApi\("\/api\/workspace"/);
+  assert.match(cloud, /callJavaApi\("\/api\/tasks\//);
+  assert.match(cloud, /callJavaApi\("\/api\/teacher\/students\//);
 });
 
 test("public browser config contains no secret or service-role key", () => {
@@ -268,7 +268,7 @@ test("task reassignment keeps its team-lead and active-task boundaries and audit
   assert.doesNotMatch(update, /status\s*=|evidence\s*=|review_round\s*=/i);
   assert.match(body, /revoke all on function public\.reassign_team_task\(uuid,uuid,text\) from public, anon/i);
   assert.match(body, /grant execute on function public\.reassign_team_task\(uuid,uuid,text\) to authenticated/i);
-  assert.match(cloud, /export async function reassignCloudTask[\\s\\S]*\\/api\\/tasks\\//);
+  assert.match(cloud, /export async function reassignCloudTask[\s\S]*\/api\/tasks\//);
   assert.match(app, /await reassignCloudTask\(task\.id, newOwner, reason\)/);
 });
 
@@ -280,7 +280,7 @@ test("flexible task creation supports course-specific work, optional owners and 
   assert.match(flexibleTeamworkMigration, /v_assignee := nullif\(p_task->>'assignee_id',''\)::uuid/i);
   assert.match(flexibleTeamworkMigration, /case when v_assignee is null then 'Unassigned by team lead'/i);
   assert.match(flexibleTeamworkMigration, /grant execute on function public\.create_flexible_team_task\(uuid,jsonb\) to authenticated/i);
-  assert.match(cloud, /export async function createCloudFlexibleTask[\\s\\S]*\\/tasks\\/flexible/);
+  assert.match(cloud, /export async function createCloudFlexibleTask[\s\S]*\/tasks\/flexible/);
   assert.match(app, /data-form="create-team-task"/);
   assert.match(app, /expectedResult/);
   assert.match(app, /Leave unassigned/);
@@ -317,7 +317,7 @@ test("notifications are persistent, recipient-scoped, event-driven and realtime-
   assert.match(flexibleTeamworkMigration, /notify_review_events/);
   assert.match(flexibleTeamworkMigration, /notify_handover_request/);
   assert.match(flexibleTeamworkMigration, /alter publication supabase_realtime add table public\.notifications/i);
-  assert.match(cloud, /\\/api\\/notifications\\/read-all/);
+  assert.match(cloud, /\/api\/notifications\/read-all/);
   assert.match(cloud, /markCloudNotificationRead/);
   assert.match(app, /function renderNotifications/);
   assert.match(app, /function syncNotificationSubscription/);
