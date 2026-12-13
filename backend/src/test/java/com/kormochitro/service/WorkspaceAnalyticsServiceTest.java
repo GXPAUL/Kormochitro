@@ -35,6 +35,7 @@ class WorkspaceAnalyticsServiceTest {
         assertEquals(2, loads.get("team-one").get(0).get("assigned"));
         assertEquals(1, loads.get("team-one").get(0).get("completed"));
         assertEquals(1, loads.get("team-one").get(0).get("open"));
+        assertEquals(50, loads.get("team-one").get(0).get("percent"));
     }
 
     @Test
