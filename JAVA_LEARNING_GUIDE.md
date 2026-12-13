@@ -366,7 +366,35 @@ Java provides named endpoints to:
 
 For the bulk notification action, Java obtains the user ID from the verified access token. It does not trust a user ID supplied by the browser.
 
-## 14. Errors and input validation
+## 14. Workspace analytics: Java calculates dashboard results
+
+File: `WorkspaceAnalyticsService.java`.
+
+The workspace service loads the user's allowed records and passes the mapped workspace to `WorkspaceAnalyticsService`. Java calculates several values that the dashboard previously calculated in `engine.js`:
+
+- Team completion percentage.
+- Each member's assigned, completed and open task counts.
+- Reviews for each task, ordered by review round and time.
+- The signed-in student's review queue, excluding their own tasks and tasks they have already reviewed in the current round.
+- Teacher attention alerts for overdue tasks, stalled work and slow reviews.
+- Assignment report rows, including first-time completion, on-time completion, reviews given and attention flags.
+
+The results are returned in the workspace field called `javaAnalytics`.
+
+In connected mode, the existing functions in `engine.js` read those Java results. In local demo mode, the Java results do not exist, so the original JavaScript calculations are still used. This lets us migrate the actual connected backend without breaking the local demo.
+
+The alert date checks use the application's Bangladesh time zone. The Java service only calculates analytics from records already returned for the signed-in user; it does not bypass the database's RLS rules.
+
+### Concepts to explain
+
+- A `HashMap` groups values by an ID, such as team ID or task ID.
+- A `HashSet` remembers IDs that should only appear once.
+- A `for` loop counts tasks and reviews.
+- A `Comparator` sorts alerts and review history.
+- `LocalDate` compares calendar dates; `Instant` compares exact timestamps.
+- A helper method such as `tasksForTeam` avoids repeating the same search.
+
+## 15. Errors and input validation
 
 Files:
 - `ApiException.java`
