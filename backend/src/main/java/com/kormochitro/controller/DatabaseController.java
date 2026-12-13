@@ -32,10 +32,6 @@ public class DatabaseController {
         allowedFunctions.put("add_team_task", "add_team_task");
         allowedFunctions.put("add_team_task_parts", "add_team_task_parts");
         allowedFunctions.put("reassign_team_task", "reassign_team_task");
-        allowedFunctions.put("create_flexible_team_task", "create_flexible_team_task");
-        allowedFunctions.put("request_task_handover", "request_task_handover");
-        allowedFunctions.put("resolve_task_handover", "resolve_task_handover");
-        allowedFunctions.put("log_task_progress", "log_task_progress");
         allowedFunctions.put("submit_task_with_evidence", "submit_task_with_evidence");
         allowedFunctions.put("cast_task_review_vote", "cast_task_review_vote");
         allowedFunctions.put("teacher_override_task", "teacher_override_task");

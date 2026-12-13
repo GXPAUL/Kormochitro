@@ -20,3 +20,8 @@ The backend listens on port 8080 by default.
 ## Roster import
 
 The connected frontend sends the selected CSV text to `POST /api/assignments/{assignmentId}/roster`. Java parses the CSV, checks its columns, student details, duplicate IDs/emails and team topics, then calls the existing `import_assignment_roster` database function. The database function remains responsible for verifying the teacher, registered student accounts, matching emails, team capacity and saving all changes as one transaction.
+
+
+## Task actions
+
+Flexible task creation, progress updates and task handovers use dedicated Java endpoints. `TaskActionService` checks the input and prepares the database function parameters. The existing PostgreSQL functions still check the signed-in owner or team lead, task state and team membership before saving changes.

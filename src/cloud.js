@@ -501,7 +501,18 @@ export async function reassignCloudTask(taskId, newAssigneeId, reason) {
 }
 
 export async function createCloudFlexibleTask(teamId, task) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/tasks/flexible", "POST", {
+      title: String(task.title || "").trim(),
+      description: String(task.description || "").trim(),
+      expectedResult: String(task.expectedResult || "").trim(),
+      taskType: task.taskType || "OTHER",
+      deadline: task.deadline,
+      assigneeId: task.assigneeId || null
+    });
+  }
+
+  return unwrap(await supabase.rpc("create_flexible_team_task", {
     p_team_id: teamId,
     p_task: {
       title: String(task.title || "").trim(),
@@ -511,34 +522,35 @@ export async function createCloudFlexibleTask(teamId, task) {
       deadline: task.deadline,
       assignee_id: task.assigneeId || null
     }
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("create_flexible_team_task", parameters)
-    : unwrap(await supabase.rpc("create_flexible_team_task", parameters));
+  }));
 }
 
 export async function requestCloudHandover(taskId, reason) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/tasks/" + encodeURIComponent(taskId) + "/handover", "POST", {
+      reason: String(reason || "").trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("request_task_handover", {
     p_task_id: taskId,
     p_reason: String(reason || "").trim()
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("request_task_handover", parameters)
-    : unwrap(await supabase.rpc("request_task_handover", parameters));
+  }));
 }
 
 export async function resolveCloudHandover(requestId, newAssigneeId, note) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/handovers/" + encodeURIComponent(requestId) + "/resolve", "POST", {
+      newAssigneeId,
+      resolutionNote: String(note || "").trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("resolve_task_handover", {
     p_request_id: requestId,
     p_new_assignee_id: newAssigneeId,
     p_resolution_note: String(note || "").trim()
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("resolve_task_handover", parameters)
-    : unwrap(await supabase.rpc("resolve_task_handover", parameters));
+  }));
 }
 
 export async function markCloudNotificationRead(notificationId) {
@@ -569,15 +581,18 @@ export async function markAllCloudNotificationsRead() {
 }
 
 export async function logCloudProgress(taskId, hours, note) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/tasks/" + encodeURIComponent(taskId) + "/progress", "POST", {
+      hours: Number(hours),
+      note: String(note).trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("log_task_progress", {
     p_task_id: taskId,
     p_hours: Number(hours),
     p_note: String(note).trim()
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("log_task_progress", parameters)
-    : unwrap(await supabase.rpc("log_task_progress", parameters));
+  }));
 }
 
 const SUBMISSION_BUCKET = "task-submissions";
