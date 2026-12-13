@@ -56,9 +56,9 @@ The current migration branch does not change `main` automatically.
 
 Before demonstrating every connected feature, confirm the required database migrations are applied to the project. In particular:
 
-`supabase/migrations/20261213060000_java_generated_task_distribution.sql`
+`supabase/migrations/20261213142441_java_generated_task_distribution.sql`
 
-That migration adds the checked, atomic save function used by Java task distribution. A generated preview does not prove the save migration is installed.
+That migration adds the checked, atomic save function used by Java task distribution. A generated preview does not prove the save migration is installed on a different project.
 
 In Supabase Auth settings, allow the deployed frontend URL as the Site URL / redirect destination used by the project. Keep email confirmation settings consistent with the accounts used for the demonstration.
 
