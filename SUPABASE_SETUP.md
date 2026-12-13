@@ -1,163 +1,96 @@
-# Kormochitro v0.3 — Supabase setup
+# Kormochitro — Supabase setup for the Java backend
 
-This version keeps GitHub Pages as the frontend host and uses Supabase Auth + Postgres for the connected workspace. The publishable key is configured in `src/supabase-client.js`; it is meant for browser use. **Never put a Supabase secret/service-role key in the repository, GitHub Pages, or this chat.**
+Use this guide with `DEPLOYMENT.md` and `JAVA_MIGRATION_GUIDE.md`. The connected application backend is Java 17 + Spring Boot. Supabase remains the authentication provider, PostgreSQL database and private file store.
 
-## 1. Database setup
+## 1. Current architecture
 
-The core connected workflow uses `supabase/migrations/202612080001_connected_mvp.sql`. It is already applied to the configured Supabase project; do not rerun it on a populated project.
+- The browser uses Supabase Auth to retain the signed-in session and Supabase Realtime for notification inserts.
+- Connected application requests go to the Java API. `src/cloud.js` is an HTTP adapter and has no direct Supabase table, RPC or Storage calls.
+- Java sends the signed-in user's access token to Supabase for normal data operations. PostgreSQL RLS remains enabled.
+- Java uses the server-side `SUPABASE_SECRET_KEY` only for student-ID-to-email lookup. Keep it on the Java host; never put it in Vite variables, the browser, GitHub Pages or this repository.
+- PostgreSQL functions remain for selected permission checks and atomic multi-row writes. Java calls them through its allowlisted `SupabaseService`.
 
-The separate `supabase/migrations/202612090001_roster_import.sql` migration enables **optional CSV roster import only**. It is not required for assignment creation, teams, task plans, progress, evidence, reviews or reports.
+Do not deploy the old `login-by-id` Edge Function for this branch. Student-ID login is implemented in `AuthService`.
 
-Only when you are ready to use CSV roster import:
+## 2. Required Java server settings
 
-1. Open the Supabase project: `https://supabase.com/dashboard/project/vhenijjxfsilpypaulip`.
-2. Open **SQL Editor** and create a new query.
-3. Copy the complete contents of `supabase/migrations/202612090001_roster_import.sql` into the editor.
-4. Run it and confirm it completes without an error.
+Configure these in the backend hosting dashboard:
 
-For a brand-new Supabase project, apply migration 001 first. Apply migration 002 only if CSV roster import is needed. Neither migration should be rerun blindly on a populated project.
+| Variable | Purpose |
+|---|---|
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase public/publishable key used for Auth |
+| `SUPABASE_SECRET_KEY` | Server-only key used to resolve a Student ID to an email |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins, e.g. `https://gxpaul.github.io,http://localhost:5173` |
 
-## 2. Configure Auth URLs and email confirmation
+Never paste the secret key into chat or commit it to Git. The browser app only uses the publishable key in `src/supabase-client.js`.
 
-In **Authentication → URL Configuration**, set the Site URL to:
+## 3. Database migrations
+
+The repository contains ordered SQL migrations under `supabase/migrations/`. On an existing project, inspect the Supabase migration history and apply only missing migrations in filename order. Do not rerun earlier migrations blindly on a populated database.
+
+**Important for the Java task-distribution endpoint:** confirm that `20261213060000_java_generated_task_distribution.sql` has been applied. It creates the checked database function that validates the Java-generated allocation and saves its parent tasks, child tasks and audit record in one transaction. This migration is committed in the branch; its presence in Git does not mean it has been applied to the remote Supabase project.
+
+Also confirm that the project has the portfolio sample table, roster import function, private `task-submissions` bucket and policies, join-code verification functions, and the current fixed-distribution schema required by the UI. The relevant migration files are:
+
+- `202612090001_roster_import.sql`
+- `20261209180055_core_review_integrity.sql`
+- `20261209180703_rls_helper_isolation.sql`
+- `20261209181057_assignment_join_code_gate.sql`
+- `20261209192943_submission_storage.sql`
+- `20261211162009_mobile_storage_path_policies.sql`
+- `20261211173857_task_distribution.sql`
+- `20261211180022_flexible_teamwork_system.sql`
+- `20261212220000_fixed_task_distribution.sql`
+- `20261212230000_lock_distribution_membership_identity.sql`
+- `20261213030000_teacher_assignment_types.sql`
+- `20261213043736_student_portfolio_report.sql`
+- `20261213060000_java_generated_task_distribution.sql`
+
+Migration requirements depend on the existing project's migration history. If the original connected MVP migration is already installed, do not recreate or reset the live database.
+
+## 4. Auth URL and teacher role
+
+In Supabase **Authentication → URL Configuration**, allow the deployed frontend URL:
 
 `https://gxpaul.github.io/Kormochitro/`
 
-Add that same URL to the allowed redirect URLs.
+Email confirmation settings must match the accounts used for the demonstration. If confirmation is enabled, newly registered users must confirm their email before password login.
 
-For the current development rollout, **Confirm email is OFF** so new students can register and sign in without Supabase's restricted built-in email sender. This does not verify email ownership. Keep teacher promotion separate and verify teacher identity before granting the role. Before wider student rollout, configure a proper email delivery provider (the Gmail SMTP option is deferred) and re-enable confirmation.
-
-## 3. Deploy student-ID login
-
-The browser can sign in directly with email. Student ID sign-in uses the `login-by-id` Edge Function so the email lookup stays server-side.
-
-On a computer with Node.js and the Supabase CLI available, open a terminal in the downloaded project folder and run:
-
-```bash
-npx supabase login
-npx supabase link --project-ref vhenijjxfsilpypaulip
-npx supabase functions deploy login-by-id
-```
-
-Current Supabase Edge Function runtimes inject the project's URL and named API-key dictionaries automatically. The function reads the default publishable key from `SUPABASE_PUBLISHABLE_KEYS` and the default secret key from `SUPABASE_SECRET_KEYS`; older single-key environment variables are supported as fallbacks. **Do not add a secret key to the repository, browser code, or this chat.** If the project has no default secret key, create one in **Project Settings → API Keys** and let Supabase expose it to Edge Functions. Secret keys bypass RLS and must stay server-side.
-
-The student-ID endpoint is intentionally unauthenticated before sign-in, so `supabase/config.toml` disables JWT verification only for this function. Its in-memory throttle is a basic first layer; put a gateway/WAF or CAPTCHA-based rate limit in front of it before opening registration widely.
-
-## 4. Approve the teacher account
-
-Self-registration cannot create a teacher account. Register the intended teacher account normally, verify the person's identity, then run this statement in SQL Editor:
+Public registration creates Student accounts only. To promote an existing, verified account to Teacher, an administrator can run:
 
 ```sql
 update public.profiles
 set role = 'TEACHER'
-where lower(email) = lower('teacher@example.com');
+where lower(email) = lower('verified-teacher@example.com');
 ```
 
-Replace the email with the verified teacher account. This is an administrator-only action. Never add a teacher-role selector to the public registration form.
+Replace the address with the verified Teacher account. Never allow public registration to choose the Teacher role.
 
-## 5. Import a class roster
+## 5. Roster import and student login
 
-The teacher can download the CSV template from **Assignments → Already have a class spreadsheet?**. The required columns are:
+Java's `RosterService` parses the CSV, checks its structure and duplicate IDs/emails, then calls the checked database import function. PostgreSQL verifies that the accounts exist, student IDs and emails match, the teacher owns the assignment, and team capacity is respected. The import is atomic.
 
-```csv
-StudentID,Name,Email,Team,Topic
-```
+Student-ID login is handled by Java `AuthService`: Java resolves the account email using the server-only key, sends the email/password to Supabase Auth, and returns the Auth session to the browser. The browser installs that session with `supabase.auth.setSession(...)`.
 
-Import rules:
+The old `supabase/functions/login-by-id` source has been removed from this branch. If that function was previously deployed to Supabase, remove the deployed function from the remote project after the Java backend is deployed and student-ID login has been verified. Deleting source files from Git does not uninstall a remote Edge Function.
 
-- Every student must create a Kormochitro account before the teacher imports the roster.
-- StudentID must match the account's registered Student ID, and Email must match the email on that profile.
-- Every row needs a name, email, team and topic. Students listed under the same team name must have the same topic.
-- Team size cannot exceed the assignment's configured maximum.
-- A student cannot be assigned to two teams in the same assignment.
-- Existing team names and topics must match. A repeated import into the same team does not add a second membership.
-- The import does not create Auth accounts, generate passwords or overwrite student profile details.
+## 6. Evidence files
 
-The browser checks CSV formatting and duplicate rows. The database then checks the account match, role, assignment ownership, existing membership and capacity before applying the entire import in one transaction. If any row fails validation, no rows are imported. Review the returned error, correct the CSV, and retry.
+Java receives uploads, checks file size and supported extension, and stores files in the private `task-submissions` bucket. It handles submission metadata and requests cleanup if the database submission fails. PostgreSQL RLS and the submission function enforce ownership and task state.
 
-After a successful import, open **Teams** or **Students** to inspect the imported class.
+Supported extensions: PDF, DOC, DOCX, PPT, PPTX, ODT and ODP. Maximum upload size: 20 MiB. The submission must contain a file or an HTTP(S) link; notes are optional.
 
-## 6. Connected core acceptance test
+## 7. Final connected acceptance test
 
-Use three separate browser profiles (or two separate browsers plus a private window): one Teacher, Student A and Student B. Use a disposable test assignment.
+Use one verified Teacher account and at least two Student accounts in separate browser profiles:
 
-1. Register two student accounts. Confirm **Confirm email** is OFF if you're using the current development setup.
-2. Promote a third account to Teacher using the SQL above.
-3. Sign in as Teacher and create an assignment. Copy its join code.
-4. Sign in as Student A, use the join code and create a team. The backend must reject attempts to create or browse teams using only an assignment UUID without a recent valid code lookup.
-5. Sign in as Student B, use the same code and join that team. The backend must reject joining by team UUID until that student has independently verified the assignment join code.
-6. As the team lead, generate a plan. Confirm both students see the same task owners and deadlines after reload.
-7. As the assigned student, submit a PDF/Office document or web link directly. No hours or separate progress entry should be required.
-8. As the other student, vote **Needs changes** and enter concrete feedback.
-9. Return to the author account. Confirm the task is marked **Changes requested**, open it, and verify the reviewer, decision, comment, timestamp and previous submitted evidence are visible. Submit the revised file/link directly; a new hour log must not be required.
-10. As the reviewer, accept the revised submission. Confirm the task becomes Completed without waiting for any additional silent reviewers once a strict acceptance majority is reached; the accepted result survives reload.
-11. Sign in as Teacher. Open **Monitor → Teams**, open the student's submitted file/link, inspect timestamped peer votes and the audit trail. Any progress/hour records shown are legacy history only; new submissions do not create them.
-12. In **Monitor → Student records**, inspect a member's assigned work and declared-versus-verified skills. In **Monitor → Contribution**, inspect effort share and accepted work. Open **Reports** and export the class CSV.
-13. Attempt a self-review and a student-side teacher override; both must be rejected. As Teacher, confirm a Pending task cannot be accepted before student evidence exists, but a submitted or returned task can be decided with a reason. Confirm each account sees only its authorized assignments and teams.
+1. Teacher signs in and creates a Presentation or Lab project assignment.
+2. Student A enters the join code and creates a team.
+3. Student B independently enters the code and joins the team.
+4. The team lead generates the fixed task distribution. Confirm the saved allocation remains unchanged after reload.
+5. A student submits evidence; another student reviews it; the author revises if needed; peer acceptance or a Teacher decision completes the task.
+6. Verify notifications, task history, accepted resources, Teacher reports and the Teacher-only student portfolio.
+7. Confirm a Student cannot access the Teacher portfolio and cannot make Teacher-only decisions.
 
-The database enforces team-size limits, one team per student per assignment, assigned-student progress, no self-review, teacher-only overrides, and teacher/student read boundaries. This connected multi-account flow is the release gate; the automated tests do not substitute for it.
-
-## 9. Optional roster-import test
-
-Only run this after applying migration 002:
-
-1. Create a separate test assignment.
-2. Prepare a CSV containing the same two registered students, matching Student IDs/emails, and one shared team name/topic.
-3. Import it from **Assignments** and confirm team size and memberships.
-4. Repeat the import and confirm duplicate memberships are not created.
-
-## 10. Direct task submissions
-
-The submission workflow is available on the `simplified-submissions` branch and requires the new migration:
-
-`supabase/migrations/20261209192943_submission_storage.sql`
-
-This migration has already been applied to the configured Supabase project and is recorded as version `20261209192943`. Do not apply it again there. It creates a private `task-submissions` bucket and the versioned `public.task_submissions` table, and replaces the submission RPC so an assigned student can submit without creating a progress update or logging hours.
-
-Supported file types: PDF, DOC, DOCX, PPT, PPTX, ODT and ODP. Maximum file size: 20 MiB. A submission must contain at least one file or an HTTP(S) link; both can be attached. The note is optional and limited to 2,000 characters.
-
-Files remain in a private bucket. The database/storage policies restrict uploads to the task's assigned student and reads to that team's members and the assignment teacher. The app generates short-lived signed links for authorized users. Each resubmission is saved as another round, preserving previous evidence.
-
-The local demo supports web links only. Direct file uploads require the connected Supabase workspace.
-
-The database schema is ready, but the connected end-to-end file-upload flow still needs a live student/teacher acceptance test after the frontend branch is merged and deployed. Do not rerun the migration on the current project.
-
-## 11. Mobile file-picker and Storage policy fix
-
-The mobile upload fix is recorded in Supabase as migration `20261211162009`:
-
-`supabase/migrations/20261211162009_mobile_storage_path_policies.sql`
-
-It corrects Storage RLS expressions to reference `storage.objects.name` explicitly. The earlier policy accidentally resolved an unqualified `name` reference to the team's name inside subqueries, which prevented expected upload/read access. The new policy was applied and verified against the configured project.
-
-The web file input no longer filters the phone's native file browser by extension. The app validates supported file extensions after selection and does not reject Android/iOS file providers that report a generic MIME type. In the connected workspace the selected file is uploaded to the private bucket. Demo mode can test selection but cannot upload; the header must show `CONNECTED`.
-
-
-## 13. Teacher-only graduate portfolio reports
-
-The graduate-style portfolio is available from **Monitor → Student records** after selecting a student. It is teacher-only in this rollout; the database function `public.get_teacher_student_portfolio(uuid)` checks the signed-in profile's `TEACHER` role before returning any report data.
-
-Migration:
-
-`supabase/migrations/20261213043736_student_portfolio_report.sql`
-
-It creates the separate `public.student_portfolio_demo_projects` sample-content table with row-level security that allows teacher reads only. The report RPC combines:
-- Recorded project participation, assignment type and the student's own assigned tasks from the connected workspace.
-- Separately stored sample showcase projects, which never modify the real assignments, teams, tasks, submissions or reviews.
-
-Gopal Halder (Student ID `186`) has two sample showcase entries for previewing the report layout: Battery Health Report & Analysis and Kormochitro — Student Teamwork Workspace. Both are labelled as sample content in the UI and export, and are not verified academic records.
-
-Skill levels are calculated from completed task counts by task type: 1–2 Beginner, 3–5 Developing, 6–9 Proficient and 10+ Advanced. Pending and in-review tasks do not count toward a skill level. These levels are activity indicators, not formal skill assessments.
-
-Teachers can use **Export PDF / Print** and **Export CSV** from the report. PDF export uses the browser print dialog; choose **Save as PDF**.
-
-The migration has already been applied to the configured Supabase project and its report access was verified with both teacher and student-role database tests. Do not rerun it on the current project.
-
-## 14. Current feature boundaries
-
-- CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
-- Student records are scoped to assignments and records visible to the signed-in teacher, not university-wide.
-- New task submissions use private file storage or web links with version history; the local demo remains link-only.
-- Shared changes refresh after actions and when a user returns focus to the tab; realtime push is not enabled.
-- Login-function in-memory throttling is only a first layer, not a complete public-service rate-limiting system.
-- GitHub Pages deployment does not apply Supabase database migrations or deploy Edge Functions automatically.
+Automated tests and a successful Docker build do not replace this live multi-account check. Do not present the connected workflow as verified until these steps have been tested against the deployed Java API and the actual Supabase project.
