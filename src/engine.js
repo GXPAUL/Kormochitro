@@ -1,4 +1,4 @@
-import { TEMPLATES, TASK_PRESETS } from "./data.js";
+import { TEMPLATES, TASK_PRESETS, assignmentTypeFor } from "./data.js";
 import { uid } from "./store.js";
 
 const localDateISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -63,10 +63,13 @@ export function createAssignment(s, teacher, input) {
   if (teacher?.role !== "TEACHER") throw new Error("Only a teacher can create an assignment.");
   if (!input.title.trim()) throw new Error("Assignment title is required.");
   if (!input.startDate || !input.deadline || input.deadline < input.startDate) throw new Error("Choose a valid start date and deadline.");
+  const maxTeamSize = Number(input.maxTeamSize);
+  if (![3, 4, 5].includes(maxTeamSize)) throw new Error("Team size must be 3, 4 or 5 students.");
+  const assignmentType = assignmentTypeFor(input);
   const assignment = {
     id: uid("assignment"), teacherId: teacher.id, title: input.title.trim(), courseName: input.courseName.trim(),
-    description: input.description.trim(), templateKey: input.templateKey, startDate: input.startDate,
-    deadline: input.deadline, maxTeamSize: Number(input.maxTeamSize), joinCode: makeJoinCode(s), createdAt: nowISO()
+    description: input.description.trim(), assignmentType, templateKey: input.templateKey || "GENERAL", startDate: input.startDate,
+    deadline: input.deadline, maxTeamSize, joinCode: makeJoinCode(s), createdAt: nowISO()
   };
   s.assignments.unshift(assignment);
   return assignment;
