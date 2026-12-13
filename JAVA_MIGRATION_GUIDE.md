@@ -41,10 +41,10 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | POST /api/tasks/{taskId}/handover | Validates and requests a task handover through Java |
 | POST /api/handovers/{requestId}/resolve | Validates and resolves a task handover through Java |
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
-| POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
+| POST /api/teams/{teamId}/task-distribution | Generates the parent-task-to-member allocation in Java, then uses a checked database function to save it atomically |
 | GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |
 
-The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.
+The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint now reads the current team members and generates the randomized parent-task allocation in Java. PostgreSQL verifies the team lead, membership, unique assignments and template before saving all parent tasks, child tasks and the audit record in one transaction. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.
 
 The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
@@ -116,7 +116,7 @@ The browser still uses Supabase Auth to keep and refresh its session, and Supaba
 
 Java now performs request validation, feature orchestration and selected application calculations. PostgreSQL remains responsible for the underlying tables, RLS policies and many protected transactional writes. Java calls the specific database functions required by each service using the signed-in user's token. The generic public `/api/rpc/{functionName}` gateway has been removed.
 
-Private evidence file upload and removal are routed through Java, while Supabase Storage remains the private file store. The saved task-distribution operation still uses its protected database function; Java provides the non-saving preview algorithm.
+Private evidence file upload and removal are routed through Java, while Supabase Storage remains the private file store. Java now generates the allocation used by the saved task-distribution operation. The database function `save_team_task_distribution_java` performs the final validation and atomic save; the older `generate_team_task_distribution` function remains for the legacy direct-Supabase fallback.
 
 ### What remains
 
