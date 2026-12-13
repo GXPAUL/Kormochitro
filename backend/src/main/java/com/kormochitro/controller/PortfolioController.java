@@ -1,5 +1,7 @@
 package com.kormochitro.controller;
 
+import com.kormochitro.exception.ApiException;
+import com.kormochitro.service.PortfolioService;
 import com.kormochitro.service.SupabaseService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,9 +18,11 @@ import java.util.UUID;
 public class PortfolioController {
 
     private final SupabaseService supabaseService;
+    private final PortfolioService portfolioService;
 
-    public PortfolioController(SupabaseService supabaseService) {
+    public PortfolioController(SupabaseService supabaseService, PortfolioService portfolioService) {
         this.supabaseService = supabaseService;
+        this.portfolioService = portfolioService;
     }
 
     @GetMapping("/students/{studentId}/portfolio")
@@ -29,6 +33,20 @@ public class PortfolioController {
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("p_student_id", studentId.toString());
 
-        return supabaseService.callRpc(token, "get_teacher_student_portfolio", parameters);
+        Object result = supabaseService.callRpc(token, "get_teacher_student_portfolio", parameters);
+
+        if (!(result instanceof Map<?, ?>)) {
+            throw new ApiException(502, "The student portfolio could not be read.");
+        }
+
+        Map<String, Object> report = new HashMap<>();
+        Map<?, ?> rawReport = (Map<?, ?>) result;
+
+        for (Map.Entry<?, ?> entry : rawReport.entrySet()) {
+            report.put(String.valueOf(entry.getKey()), entry.getValue());
+        }
+
+        report.put("javaSummary", portfolioService.buildSummary(report));
+        return report;
     }
 }
