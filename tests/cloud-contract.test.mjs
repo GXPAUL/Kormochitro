@@ -52,6 +52,9 @@ test("team and task mutations are routed through checked database functions", ()
 
 test("connected application data never bypasses the Java backend", () => {
   assert.doesNotMatch(cloud, /supabase\.(from|rpc|storage|functions)\s*\(/);
+  assert.doesNotMatch(app, /supabase\.(from|rpc|storage|functions)\s*\(/);
+  assert.match(app, /supabase\.channel\(/);
+  assert.match(app, /supabase\.auth\.onAuthStateChange\(/);
   assert.match(cloud, /requireJavaApi/);
   assert.match(cloud, /callJavaApi\("\/api\/workspace"/);
   assert.match(cloud, /callJavaApi\("\/api\/tasks\//);
