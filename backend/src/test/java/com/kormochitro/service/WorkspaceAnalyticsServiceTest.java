@@ -66,6 +66,29 @@ class WorkspaceAnalyticsServiceTest {
     }
 
     @Test
+    void buildsTheSignedInStudentsPortfolioInJava() {
+        Map<String, Object> workspace = sampleWorkspace();
+
+        Map<String, Object> result = service.buildAnalytics(
+                workspace,
+                "student-one",
+                LocalDate.parse("2026-12-13"),
+                Instant.parse("2026-12-13T12:00:00Z")
+        );
+
+        Map<String, Object> portfolio = (Map<String, Object>) result.get("studentPortfolio");
+        assertEquals(2, ((List<?>) portfolio.get("tasks")).size());
+        assertEquals(1, ((List<?>) portfolio.get("completed")).size());
+        assertEquals(2.5, portfolio.get("hours"));
+        assertEquals(1, portfolio.get("assignmentCount"));
+
+        List<Map<String, Object>> skills = (List<Map<String, Object>>) portfolio.get("skillRows");
+        assertEquals(true, skills.get(0).get("declared"));
+        assertEquals(1, skills.get(0).get("verified"));
+        assertEquals(1, skills.get(0).get("firstTime"));
+    }
+
+    @Test
     void buildsReviewQueueWithoutIncludingAlreadyReviewedTasks() {
         Map<String, Object> workspace = sampleWorkspace();
 
@@ -94,7 +117,8 @@ class WorkspaceAnalyticsServiceTest {
 
         List<Map<String, Object>> projects = List.of(
                 row("id", "team-one", "assignmentId", "assignment-one", "name", "Team One",
-                        "topic", "Campus App", "memberIds", List.of("student-one", "student-two"))
+                        "topic", "Campus App", "memberIds", List.of("student-one", "student-two"),
+                        "skills", Map.of("student-one", List.of("CODE"), "student-two", List.of()))
         );
 
         List<Map<String, Object>> tasks = new ArrayList<>();
@@ -118,6 +142,10 @@ class WorkspaceAnalyticsServiceTest {
         workspace.put("projects", projects);
         workspace.put("tasks", tasks);
         workspace.put("reviews", reviews);
+        workspace.put("progress", List.of(
+                row("id", "progress-one", "memberId", "student-one", "hours", 2.5),
+                row("id", "progress-two", "memberId", "student-two", "hours", 1.0)
+        ));
         workspace.put("audit", new ArrayList<>());
         return workspace;
     }
@@ -126,7 +154,7 @@ class WorkspaceAnalyticsServiceTest {
                                      String status, String deadline, String submittedAt,
                                      String completedAt, String createdAt, int reviewRound) {
         return row("id", id, "projectId", teamId, "assigneeId", assigneeId,
-                "title", id, "status", status, "deadline", deadline,
+                "title", id, "taskType", "CODE", "status", status, "deadline", deadline,
                 "submittedAt", submittedAt, "completedAt", completedAt,
                 "createdAt", createdAt, "reviewRound", reviewRound);
     }
