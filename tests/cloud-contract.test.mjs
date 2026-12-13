@@ -15,6 +15,10 @@ const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const client = await readFile(new URL("../src/supabase-client.js", import.meta.url), "utf8");
 const cloud = await readFile(new URL("../src/cloud.js", import.meta.url), "utf8");
 const loginFunction = await readFile(new URL("../supabase/functions/login-by-id/index.ts", import.meta.url), "utf8");
+const javaSupabase = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/SupabaseService.java", import.meta.url), "utf8");
+const javaRoster = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/RosterService.java", import.meta.url), "utf8");
+const javaStorage = await readFile(new URL("../backend/src/main/java/com/kormochitro/controller/SubmissionStorageController.java", import.meta.url), "utf8");
+const javaTaskActions = await readFile(new URL("../backend/src/main/java/com/kormochitro/service/TaskActionService.java", import.meta.url), "utf8");
 
 test("connected migration enables RLS on every application table", () => {
   for (const table of ["profiles", "assignments", "teams", "team_members", "tasks", "progress_updates", "reviews", "audit_log"]) {
@@ -36,10 +40,10 @@ test("team and task mutations are routed through checked database functions", ()
     "cast_task_review_vote", "teacher_override_task"
   ]) {
     assert.match(migration, new RegExp(`function public\\.${rpc}\\(`, "i"));
-    assert.match(cloud, new RegExp(`rpc\\(\\"${rpc}\\"`));
+    assert.match(javaSupabase, new RegExp(`\\"${rpc}\\"`));
   }
   assert.match(submissionMigration, /function public\.submit_task_with_evidence\(/i);
-  assert.match(cloud, /rpc\("submit_task_with_evidence"/);
+  assert.match(javaSupabase, /"submit_task_with_evidence"/);
   assert.match(migration, /team_members_one_team_per_assignment unique \(assignment_id, user_id\)/i);
   assert.match(migration, /Only students can browse joinable teams/i);
   assert.match(migration, /p_decision is null or p_decision not in \('ACCEPT','RETURN'\)/i);
