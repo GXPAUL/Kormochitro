@@ -81,6 +81,7 @@ The Java task-distribution migration `20261213142441_java_generated_task_distrib
 
 - [Java migration guide](JAVA_MIGRATION_GUIDE.md) — what moved to Java and what remains in PostgreSQL.
 - [Java learning guide](JAVA_LEARNING_GUIDE.md) — explains our actual Java code and OOP concepts.
+- [System architecture and code map](SYSTEM_ARCHITECTURE_AND_CODE_MAP.md) — architecture, UML, file structure, Java line map, frontend/database flow and OOP examples.
 - [Teacher demo guide](JAVA_DEMO_GUIDE.md) — demonstration sequence and likely questions.
 - [Supabase setup](SUPABASE_SETUP.md) — Auth, keys, migrations and connected acceptance testing.
 - [Deployment guide](DEPLOYMENT.md) — frontend and backend hosting configuration.
