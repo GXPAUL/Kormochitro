@@ -120,7 +120,7 @@ public class TaskActionService {
         double amount = hours.doubleValue();
 
         if (Double.isNaN(amount) || Double.isInfinite(amount)
-                || amount <= 0 || amount > 1000 || note.isEmpty()) {
+                || amount <= 0 || amount > 1000 || note.isEmpty() || note.length() > 2000) {
             throw new ApiException(400, "Enter valid hours and a progress note.");
         }
 

@@ -432,25 +432,37 @@ const taskPayload = task => ({
 });
 
 export async function createCloudTaskPlan(teamId, tasks) {
-  const parameters = {
-    p_team_id: teamId,
-    p_tasks: tasks.map(taskPayload)
-  };
+  const rows = tasks.map(taskPayload);
 
-  return JAVA_API_URL
-    ? callJavaRpc("create_task_plan", parameters)
-    : unwrap(await supabase.rpc("create_task_plan", parameters));
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/tasks/plan", "POST", {
+      tasks: rows
+    });
+  }
+
+  return unwrap(await supabase.rpc("create_task_plan", {
+    p_team_id: teamId,
+    p_tasks: rows
+  }));
 }
 
 export async function rebalanceCloudPlan(teamId, tasks) {
-  const parameters = {
-    p_team_id: teamId,
-    p_tasks: tasks.map(task => ({ id: task.id, assignee_id: task.assigneeId, assign_reason: task.assignReason || "" }))
-  };
+  const rows = tasks.map(task => ({
+    id: task.id,
+    assignee_id: task.assigneeId,
+    assign_reason: task.assignReason || ""
+  }));
 
-  return JAVA_API_URL
-    ? callJavaRpc("rebalance_pending_plan", parameters)
-    : unwrap(await supabase.rpc("rebalance_pending_plan", parameters));
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/tasks/plan", "PATCH", {
+      tasks: rows
+    });
+  }
+
+  return unwrap(await supabase.rpc("rebalance_pending_plan", {
+    p_team_id: teamId,
+    p_tasks: rows
+  }));
 }
 
 export async function releaseCloudTask(taskId, newAssigneeId, reason) {

@@ -25,3 +25,6 @@ The connected frontend sends the selected CSV text to `POST /api/assignments/{as
 ## Task actions
 
 Flexible task creation, progress updates and task handovers use dedicated Java endpoints. `TaskActionService` checks the input and prepares the database function parameters. The existing PostgreSQL functions still check the signed-in owner or team lead, task state and team membership before saving changes.
+
+
+Task plan creation and rebalancing also use dedicated Java endpoints. Java checks task titles, categories, effort-point ranges, deadlines and task identifiers before calling the existing database functions. The database still checks the team lead, current team members and whether work has already started.

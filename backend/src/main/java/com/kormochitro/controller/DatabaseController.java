@@ -26,8 +26,6 @@ public class DatabaseController {
         allowedFunctions.put("list_joinable_teams", "list_joinable_teams");
         allowedFunctions.put("create_team_and_join", "create_team_and_join");
         allowedFunctions.put("join_team_by_id", "join_team_by_id");
-        allowedFunctions.put("create_task_plan", "create_task_plan");
-        allowedFunctions.put("rebalance_pending_plan", "rebalance_pending_plan");
         allowedFunctions.put("release_pending_task", "release_pending_task");
         allowedFunctions.put("add_team_task", "add_team_task");
         allowedFunctions.put("add_team_task_parts", "add_team_task_parts");
