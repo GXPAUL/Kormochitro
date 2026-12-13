@@ -46,7 +46,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 
 The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint now reads the current team members and generates the randomized parent-task allocation in Java. PostgreSQL verifies the team lead, membership, unique assignments and template before saving all parent tasks, child tasks and the audit record in one transaction. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.
 
-The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
+The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. The workspace response also contains Java-calculated dashboard analytics: team completion, member task loads, sorted task votes, the signed-in user's review queue, teacher attention alerts and assignment report rows. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
 ## Run locally
 
@@ -120,7 +120,7 @@ Private evidence file upload and removal are routed through Java, while Supabase
 
 ### What remains
 
-1. Continue reviewing the remaining JavaScript-side derived application logic and decide which parts genuinely belong on the server. Do not move UI-only formatting or calculations just to increase the Java percentage.
+1. Continue reviewing the remaining JavaScript-side derived application logic. Team completion, member workload, task vote ordering, review queue filtering, teacher alerts and assignment report rows now come from Java. UI-only formatting, date display and local-demo behaviour remain in the frontend.
 2. Preserve PostgreSQL RLS and transaction checks. Only replace a database function when the Java alternative can preserve the same ownership, role, task-state and atomicity protections.
 3. Add end-to-end acceptance tests for the real account, assignment, team, task, review, submission and teacher-portfolio flows.
 4. Deploy the Java backend and configure the frontend's `VITE_JAVA_API_URL` only after the hosting setup and acceptance tests are ready.
