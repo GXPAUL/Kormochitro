@@ -37,7 +37,7 @@ Do not say “the entire project is written in Java” or “all SQL has been co
 
 ### 2.1 Main component diagram
 
-§§§mermaid
+```mermaid
 flowchart TB
     U[Teacher / Student]
     subgraph Browser[Browser — Frontend]
@@ -79,7 +79,7 @@ flowchart TB
     RPC --> DB
     DB --> REALTIME
     REALTIME --> UI
-§§§
+```
 
 **How to read it:**
 
@@ -109,7 +109,7 @@ This is a **locally hosted frontend and Java backend with a cloud database**. It
 
 ## 3. The Java backend request pattern
 
-§§§mermaid
+```mermaid
 flowchart TD
     A[Browser action] --> B[src/cloud.js]
     B --> C[HTTP request to Java]
@@ -122,7 +122,7 @@ flowchart TD
     I --> J[JSON response]
     J --> K[Browser state refresh]
     K --> L[Updated screen]
-§§§
+```
 
 | Layer | Main question it answers | Example |
 |---|---|---|
@@ -143,7 +143,7 @@ UML is a standard way to describe a system before or while implementing it. A cl
 
 ### 4.1 Class diagram — important Java classes
 
-§§§mermaid
+```mermaid
 classDiagram
     class KormochitroApplication {
       +main(String[] args) void
@@ -229,21 +229,20 @@ classDiagram
     WorkspaceActionController --> SupabaseService
     WorkspaceService --> SupabaseService
     WorkspaceService --> WorkspaceAnalyticsService
-    AuthService --> SupabaseService
     TeamService --> SupabaseService
     TaskActionService --> SupabaseService
     TaskPlanService --> SupabaseService
     TeacherPortfolioService --> SupabaseService
-    DistributionPlan *-- ParentTask : contains a list
-    ParentTask *-- TaskDefinition : contains a list
+    DistributionPlan o-- ParentTask : has a list
+    ParentTask o-- TaskDefinition : has a list
     RuntimeException <|-- ApiException : inheritance
     WebMvcConfigurer <|.. CorsConfig : implements
-§§§
+```
 
 **Notation:**
 
 - A solid arrow indicates that one class uses another class (a dependency / association in the application design).
-- The filled diamond means a whole-part relationship: a DistributionPlan contains ParentTask objects; each ParentTask contains TaskDefinition objects.
+- The hollow diamond means an aggregation / has-a relationship: a DistributionPlan holds ParentTask objects; each ParentTask holds TaskDefinition objects.
 - The hollow triangle means inheritance: ApiException extends RuntimeException.
 - The dashed hollow triangle means interface implementation: CorsConfig implements WebMvcConfigurer.
 
@@ -251,7 +250,7 @@ These relationships explain how code is structured; they do not mean that every 
 
 ### 4.2 Sequence diagram — Student ID login
 
-§§§mermaid
+```mermaid
 sequenceDiagram
     actor Student
     participant UI as app.js
@@ -274,13 +273,13 @@ sequenceDiagram
     DB-->>JS: Browser session stored
     JS-->>UI: Signed-in user
     UI->>JS: Load connected workspace
-§§§
+```
 
 **Important:** the secret key is used only in Java for the Student ID-to-email lookup. Supabase Auth still verifies the password. Java does not store or compare passwords itself.
 
 ### 4.3 Sequence diagram — load a connected workspace
 
-§§§mermaid
+```mermaid
 sequenceDiagram
     actor User
     participant UI as app.js
@@ -310,13 +309,13 @@ sequenceDiagram
     C-->>JS: JSON
     JS-->>UI: setCloudWorkspace(workspace)
     UI->>UI: Render updated interface
-§§§
+```
 
 **Why do we pass the user's token?** PostgreSQL can apply the permissions of the person who is actually signed in. Java does not fetch unrestricted records and then decide what the user should see.
 
 ### 4.4 Sequence diagram — task submission
 
-§§§mermaid
+```mermaid
 sequenceDiagram
     actor Student
     participant UI as app.js
@@ -348,13 +347,13 @@ sequenceDiagram
     Logic-->>Action: Result
     Action-->>JS: JSON response
     JS-->>UI: Reload workspace and render
-§§§
+```
 
 A file upload and a task submission are two separate actions. If the metadata submission fails after an upload, **cloud.js** asks Java to delete the unsubmitted file.
 
 ### 4.5 Sequence diagram — Java task distribution with database transaction
 
-§§§mermaid
+```mermaid
 sequenceDiagram
     actor Lead as Team lead
     participant UI as app.js
@@ -382,7 +381,7 @@ sequenceDiagram
     S-->>C: Saved result
     C-->>JS: JSON
     JS-->>UI: Refresh workspace
-§§§
+```
 
 This is our clearest split of responsibilities: **Java chooses the random allocation; PostgreSQL checks it and commits all related rows in one transaction.**
 
@@ -392,7 +391,7 @@ This is our clearest split of responsibilities: **Java chooses the random alloca
 
 The following is the useful source structure, not every generated file or dependency folder.
 
-§§§text
+```text
 Kormochitro/
 ├── backend/
 │   ├── pom.xml
@@ -467,7 +466,7 @@ Kormochitro/
 ├── vite.config.js
 ├── Dockerfile
 └── .github/workflows/
-§§§
+```
 
 ### Root folders and files
 
@@ -733,7 +732,7 @@ Teacher report reads use the teacher's access token. PostgreSQL RLS still restri
 
 #### Small but useful method/class facts
 
-- Controllers use constructor injection: constructor parameters become private final service fields.
+- Controllers and services that need collaborators use constructor injection: constructor parameters become private final fields.
 - The code mostly uses Java maps for API/database JSON records rather than a JPA entity class for every database table.
 - The only small domain-model group in the current backend is the task-distribution model: DistributionPlan → ParentTask → TaskDefinition.
 - There is no Java class named Student, Teacher, AssignmentEntity or TaskEntity in this backend. These database rows are presently represented as Map objects. Do not invent entity classes when explaining the source.
@@ -777,9 +776,9 @@ We do not currently have a custom abstract base class for these features. Abstra
 
 Our clear example:
 
-§§§java
+```java
 public class ApiException extends RuntimeException
-§§§
+```
 
 - **RuntimeException** is the parent/superclass.
 - **ApiException** is the child/subclass.
@@ -827,9 +826,9 @@ The same interface method contract can have a different implementation. This is 
 
 A class defines shape and behaviour. An object is one instance created from the class.
 
-§§§java
+```java
 TaskDefinition child = new TaskDefinition(title, description, taskType);
-§§§
+```
 
 TaskDefinition is the class. The variable child refers to one actual object.
 
@@ -862,14 +861,14 @@ Example:
 
 Example:
 
-§§§java
+```java
 Set<String> uniqueMembers = new HashSet<>();
 for (String memberId : memberIds) {
     if (!uniqueMembers.add(memberId)) {
         throw new IllegalArgumentException("A member appears twice.");
     }
 }
-§§§
+```
 
 HashSet.add returns false when the value already exists. This makes duplicate checking straightforward.
 
@@ -1153,14 +1152,14 @@ A: Host the Java API, configure server environment variables and CORS, set VITE_
 
 From the repository root:
 
-§§§powershell
+```powershell
 cd backend
 $env:SUPABASE_URL="YOUR_SUPABASE_URL"
 $env:SUPABASE_PUBLISHABLE_KEY="YOUR_SUPABASE_PUBLISHABLE_KEY"
 $env:SUPABASE_SECRET_KEY="YOUR_SUPABASE_SECRET_KEY"
 $env:CORS_ALLOWED_ORIGINS="http://localhost:5173"
 mvn spring-boot:run
-§§§
+```
 
 Health check: http://localhost:8080/api/health
 
@@ -1168,16 +1167,16 @@ Health check: http://localhost:8080/api/health
 
 In the repository root, create **.env.local** containing:
 
-§§§text
+```text
 VITE_JAVA_API_URL=http://localhost:8080
-§§§
+```
 
 Then:
 
-§§§powershell
+```powershell
 npm install
 npm run dev
-§§§
+```
 
 Open the Vite address printed in the terminal, normally http://localhost:5173. Keep both terminals running.
 
