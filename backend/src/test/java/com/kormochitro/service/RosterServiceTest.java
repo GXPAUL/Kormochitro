@@ -23,7 +23,7 @@ class RosterServiceTest {
         assertEquals(1, students.size());
         assertEquals("ABC-15-100", students.get(0).get("student_id"));
         assertEquals("Halder, Gopal", students.get(0).get("name"));
-        assertEquals("team A", students.get(0).get("team"));
+        assertEquals("Team A", students.get(0).get("team"));
     }
 
     @Test
