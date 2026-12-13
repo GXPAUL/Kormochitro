@@ -30,6 +30,7 @@ public class AssignmentController {
             @RequestBody Map<String, Object> input) {
 
         String token = supabaseService.checkUser(authorization);
+        String teacherId = supabaseService.getAuthenticatedUserId(token);
 
         String title = String.valueOf(input.getOrDefault("title", "")).trim();
         String startDate = String.valueOf(input.getOrDefault("start_date", ""));
@@ -60,7 +61,7 @@ public class AssignmentController {
         }
 
         Map<String, Object> assignment = new HashMap<>();
-        assignment.put("teacher_id", input.get("teacher_id"));
+        assignment.put("teacher_id", teacherId);
         assignment.put("title", title);
         assignment.put("course_name", String.valueOf(input.getOrDefault("course_name", "")).trim());
         assignment.put("description", String.valueOf(input.getOrDefault("description", "")).trim());
