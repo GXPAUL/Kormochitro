@@ -18,6 +18,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -130,7 +131,7 @@ class TeacherPortfolioServiceTest {
                 () -> service.loadReport("token", teacherId, studentId));
 
         assertEquals(404, error.getStatusCode());
-        verify(supabaseService).selectRows(eq("token"), eq("profiles"), anyString());
+        verify(supabaseService, times(2)).selectRows(eq("token"), eq("profiles"), anyString());
     }
 
     private Map<String, Object> row(Object... values) {
