@@ -83,6 +83,119 @@ public class SupabaseService {
         }
     }
 
+    public List<Map<String, Object>> selectRows(String token, String table, String query) {
+        checkTable(table);
+
+        try {
+            HttpEntity<Void> request = new HttpEntity<>(createHeaders(token));
+
+            return restTemplate.exchange(
+                    supabaseUrl + "/rest/v1/" + table + "?" + query,
+                    HttpMethod.GET,
+                    request,
+                    new ParameterizedTypeReference<List<Map<String, Object>>>() {}
+            ).getBody();
+        } catch (HttpStatusCodeException error) {
+            throw new ApiException(error.getStatusCode().value(), "Could not load " + table + " data.");
+        } catch (Exception error) {
+            throw new ApiException(502, "Could not contact the database service.");
+        }
+    }
+
+    public void updateRows(String token, String table, String query, Map<String, Object> values) {
+        checkTable(table);
+
+        try {
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(values, createHeaders(token));
+
+            restTemplate.exchange(
+                    supabaseUrl + "/rest/v1/" + table + "?" + query,
+                    HttpMethod.PATCH,
+                    request,
+                    Object.class
+            );
+        } catch (HttpStatusCodeException error) {
+            throw new ApiException(error.getStatusCode().value(), "The " + table + " update was rejected.");
+        } catch (Exception error) {
+            throw new ApiException(502, "Could not contact the database service.");
+        }
+    }
+
+    public String createSignedUrl(String token, String storagePath) {
+        checkSettings();
+
+        try {
+            String safePath = UriUtils.encodePath(storagePath, StandardCharsets.UTF_8);
+            Map<String, Object> body = new HashMap<>();
+            body.put("expiresIn", 3600);
+
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, createHeaders(token));
+
+            Map<String, Object> result = restTemplate.exchange(
+                    supabaseUrl + "/storage/v1/object/sign/task-submissions/" + safePath,
+                    HttpMethod.POST,
+                    request,
+                    new ParameterizedTypeReference<Map<String, Object>>() {}
+            ).getBody();
+
+            if (result == null || result.get("signedURL") == null) {
+                return null;
+            }
+
+            String signedUrl = String.valueOf(result.get("signedURL"));
+
+            if (signedUrl.startsWith("http://") || signedUrl.startsWith("https://")) {
+                return signedUrl;
+            }
+
+            return supabaseUrl + "/storage/v1" + signedUrl;
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    public String getAuthenticatedUserId(String token) {
+        try {
+            HttpEntity<Void> request = new HttpEntity<>(createHeaders(token));
+
+            Map<String, Object> user = restTemplate.exchange(
+                    supabaseUrl + "/auth/v1/user",
+                    HttpMethod.GET,
+                    request,
+                    new ParameterizedTypeReference<Map<String, Object>>() {}
+            ).getBody();
+
+            if (user == null || user.get("id") == null) {
+                throw new ApiException(401, "Your session is invalid. Please sign in again.");
+            }
+
+            return String.valueOf(user.get("id"));
+        } catch (HttpStatusCodeException error) {
+            throw new ApiException(401, "Your session is invalid. Please sign in again.");
+        } catch (ApiException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new ApiException(502, "Could not contact the authentication service.");
+        }
+    }
+
+    private void checkTable(String table) {
+        String[] allowedTables = {
+                "profiles", "assignments", "teams", "team_members", "tasks",
+                "progress_updates", "task_submissions", "reviews", "audit_log",
+                "notifications", "task_handover_requests",
+                "task_distribution_allocations", "task_distribution_parent_tasks"
+        };
+
+        for (String allowed : allowedTables) {
+            if (allowed.equals(table)) {
+                return;
+            }
+        }
+
+        throw new ApiException(404, "This database table is not available.");
+    }
+
     public Object callRpc(String token, String functionName, Map<String, Object> parameters) {
         checkSettings();
 
