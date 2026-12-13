@@ -43,7 +43,6 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
 | GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |
-| POST /api/rpc/{functionName} | Runs one of the explicitly allowed, authenticated database operations |
 
 The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.
 
@@ -117,7 +116,7 @@ Next migration work:
 2. Move student-ID login and registration helper logic into a Java-backed flow while retaining Supabase Auth.
 3. Move private file upload and cleanup through Java if the deployment supports multipart requests.
 4. Add end-to-end tests for account, team, task, review, submission and teacher report flows.
-5. Move remaining task and team operations from the generic RPC gateway into dedicated Java services.
+5. The frontend no longer has a generic RPC gateway; all connected operations use named Java endpoints.
 6. Complete student and teacher acceptance tests before switching the deployed frontend.
 
 Keep the existing Supabase migrations and database functions until each corresponding Java integration is tested. Do not disable RLS to make the Java code easier.

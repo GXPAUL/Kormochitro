@@ -52,10 +52,6 @@ async function callJavaApi(path, method = "GET", body = null, authenticated = tr
   return result;
 }
 
-async function callJavaRpc(functionName, parameters) {
-  return callJavaApi("/api/rpc/" + encodeURIComponent(functionName), "POST", parameters);
-}
-
 function unwrap(result) {
   if (result.error) throw new Error(result.error.message || "Supabase request failed.");
   return result.data;
