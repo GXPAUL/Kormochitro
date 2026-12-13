@@ -102,6 +102,39 @@ public class WorkspaceAnalyticsService {
             memberTaskLoads.put(teamId, loads);
         }
 
+        Map<String, Map<String, Object>> assignmentSummaries = new HashMap<>();
+
+        for (Map<String, Object> assignment : assignments) {
+            String assignmentId = text(assignment.get("id"));
+            int teamCount = 0;
+            int taskCount = 0;
+            int completedTaskCount = 0;
+            Set<String> studentIds = new HashSet<>();
+
+            for (Map<String, Object> project : projects) {
+                if (!assignmentId.equals(text(project.get("assignmentId")))) {
+                    continue;
+                }
+
+                teamCount++;
+                studentIds.addAll(readStrings(project.get("memberIds")));
+
+                for (Map<String, Object> task : tasksForTeam(tasks, text(project.get("id")))) {
+                    taskCount++;
+                    if ("COMPLETED".equals(task.get("status"))) {
+                        completedTaskCount++;
+                    }
+                }
+            }
+
+            Map<String, Object> summary = new HashMap<>();
+            summary.put("teamCount", teamCount);
+            summary.put("studentCount", studentIds.size());
+            summary.put("taskCount", taskCount);
+            summary.put("completedTaskCount", completedTaskCount);
+            assignmentSummaries.put(assignmentId, summary);
+        }
+
         Map<String, List<Map<String, Object>>> taskVotes = new HashMap<>();
 
         for (Map<String, Object> review : reviews) {
@@ -165,6 +198,7 @@ public class WorkspaceAnalyticsService {
         Map<String, Object> result = new HashMap<>();
         result.put("teamCompletion", teamCompletion);
         result.put("teamStatusCounts", teamStatusCounts);
+        result.put("assignmentSummaries", assignmentSummaries);
         result.put("memberTaskLoads", memberTaskLoads);
         result.put("taskVotes", taskVotes);
         result.put("reviewQueueTaskIds", reviewQueueTaskIds);
