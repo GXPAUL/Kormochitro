@@ -120,7 +120,7 @@ Private evidence file upload and removal are routed through Java, while Supabase
 
 ### What remains
 
-1. Continue reviewing the remaining JavaScript-side derived application logic. Team completion, member workload, task vote ordering, review queue filtering, teacher alerts, assignment report rows, per-team task-status counts, assignment-card totals, accepted-resource aggregation, unread-notification counts and the signed-in student's open/attention/portfolio metrics now come from Java. Teacher portfolio records are assembled in Java from RLS-protected table reads. UI-only formatting, date display and local-demo behaviour remain in the frontend.
+1. Continue reviewing the remaining JavaScript-side derived application logic. Team completion, member workload, task vote ordering, review queue filtering, teacher alerts, assignment report rows, per-team task-status counts, assignment-card totals, accepted-resource aggregation, unread-notification counts, open-handover grouping and the signed-in student's open/attention/portfolio metrics now come from Java. Teacher portfolio records are assembled in Java from RLS-protected table reads. UI-only formatting, date display and local-demo behaviour remain in the frontend.
 2. Preserve PostgreSQL RLS and transaction checks. Only replace a database function when the Java alternative can preserve the same ownership, role, task-state and atomicity protections.
 3. Add end-to-end acceptance tests for the real account, assignment, team, task, review, submission and teacher-portfolio flows.
 4. Deploy the Java backend and configure the frontend's `VITE_JAVA_API_URL` only after the hosting setup and acceptance tests are ready.
