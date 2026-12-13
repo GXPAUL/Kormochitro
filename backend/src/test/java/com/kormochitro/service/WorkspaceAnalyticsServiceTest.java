@@ -29,6 +29,14 @@ class WorkspaceAnalyticsServiceTest {
         Map<String, Object> completion = (Map<String, Object>) result.get("teamCompletion");
         assertEquals(25, completion.get("team-one"));
 
+        Map<String, Object> statusCounts =
+                (Map<String, Object>) ((Map<String, Object>) result.get("teamStatusCounts")).get("team-one");
+        assertEquals(1, statusCounts.get("completed"));
+        assertEquals(1, statusCounts.get("inProgress"));
+        assertEquals(2, statusCounts.get("inReview"));
+        assertEquals(0, statusCounts.get("pending"));
+        assertEquals(4, statusCounts.get("taskCount"));
+
         Map<String, List<Map<String, Object>>> loads =
                 (Map<String, List<Map<String, Object>>>) result.get("memberTaskLoads");
         assertEquals(2, loads.get("team-one").size());
@@ -61,6 +69,7 @@ class WorkspaceAnalyticsServiceTest {
         assertEquals(2, rows.size());
         assertEquals(2, rows.get(0).get("assigned"));
         assertEquals(1, rows.get(0).get("completed"));
+        assertEquals(100, rows.get(0).get("firstTimePercent"));
         assertEquals("100%", rows.get(0).get("firstTime"));
         assertEquals("100%", rows.get(0).get("onTime"));
         assertEquals(2, rows.get(0).get("flags"));
@@ -79,7 +88,10 @@ class WorkspaceAnalyticsServiceTest {
 
         Map<String, Object> portfolio = (Map<String, Object>) result.get("studentPortfolio");
         assertEquals(2, ((List<?>) portfolio.get("tasks")).size());
+        assertEquals(1, ((List<?>) portfolio.get("openTasks")).size());
+        assertEquals(1, ((List<?>) portfolio.get("attentionTasks")).size());
         assertEquals(1, ((List<?>) portfolio.get("completed")).size());
+        assertEquals(100, portfolio.get("firstTimePercent"));
         assertEquals(2.5, portfolio.get("hours"));
         assertEquals(1, portfolio.get("assignmentCount"));
 
