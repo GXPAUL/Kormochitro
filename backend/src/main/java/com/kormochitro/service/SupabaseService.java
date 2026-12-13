@@ -247,7 +247,8 @@ public class SupabaseService {
                 "profiles", "assignments", "teams", "team_members", "tasks",
                 "progress_updates", "task_submissions", "reviews", "audit_log",
                 "notifications", "task_handover_requests",
-                "task_distribution_allocations", "task_distribution_parent_tasks"
+                "task_distribution_allocations", "task_distribution_parent_tasks",
+                "student_portfolio_demo_projects"
         };
 
         for (String allowed : allowedTables) {
@@ -312,7 +313,7 @@ public class SupabaseService {
                 "join_team_by_id",
                 "import_assignment_roster",
                 "save_team_task_distribution_java",
-                "get_teacher_student_portfolio"
+
         };
 
         for (String allowed : allowedFunctions) {
