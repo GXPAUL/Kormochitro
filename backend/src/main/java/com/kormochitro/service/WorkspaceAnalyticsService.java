@@ -40,18 +40,37 @@ public class WorkspaceAnalyticsService {
         List<Map<String, Object>> progress = readMaps(workspace.get("progress"));
 
         Map<String, Integer> teamCompletion = new HashMap<>();
+        Map<String, Map<String, Object>> teamStatusCounts = new HashMap<>();
         Map<String, List<Map<String, Object>>> memberTaskLoads = new HashMap<>();
 
         for (Map<String, Object> project : projects) {
             String teamId = text(project.get("id"));
             List<Map<String, Object>> teamTasks = tasksForTeam(tasks, teamId);
             int completed = 0;
+            int inProgress = 0;
+            int inReview = 0;
+            int pending = 0;
 
             for (Map<String, Object> task : teamTasks) {
-                if ("COMPLETED".equals(task.get("status"))) {
+                String status = text(task.get("status"));
+                if ("COMPLETED".equals(status)) {
                     completed++;
+                } else if ("IN_PROGRESS".equals(status)) {
+                    inProgress++;
+                } else if ("IN_REVIEW".equals(status)) {
+                    inReview++;
+                } else if ("PENDING".equals(status)) {
+                    pending++;
                 }
             }
+
+            Map<String, Object> statusCounts = new HashMap<>();
+            statusCounts.put("completed", completed);
+            statusCounts.put("inProgress", inProgress);
+            statusCounts.put("inReview", inReview);
+            statusCounts.put("pending", pending);
+            statusCounts.put("taskCount", teamTasks.size());
+            teamStatusCounts.put(teamId, statusCounts);
 
             int percentage = teamTasks.isEmpty()
                     ? 0 : Math.round(completed * 100.0f / teamTasks.size());
@@ -145,6 +164,7 @@ public class WorkspaceAnalyticsService {
 
         Map<String, Object> result = new HashMap<>();
         result.put("teamCompletion", teamCompletion);
+        result.put("teamStatusCounts", teamStatusCounts);
         result.put("memberTaskLoads", memberTaskLoads);
         result.put("taskVotes", taskVotes);
         result.put("reviewQueueTaskIds", reviewQueueTaskIds);
@@ -237,7 +257,37 @@ public class WorkspaceAnalyticsService {
 
         Map<String, Object> result = new HashMap<>();
         result.put("tasks", userTasks);
+        List<Map<String, Object>> openTasks = new ArrayList<>();
+        List<Map<String, Object>> attentionTasks = new ArrayList<>();
+        int firstTimeCompleted = 0;
+        LocalDate today = LocalDate.now(APP_TIME_ZONE);
+        LocalDate attentionDate = today.plusDays(2);
+
+        for (Map<String, Object> task : userTasks) {
+            if (!"COMPLETED".equals(task.get("status"))) {
+                openTasks.add(task);
+                LocalDate deadline = readDate(task.get("deadline"));
+                if (deadline != null && !deadline.isAfter(attentionDate)) {
+                    attentionTasks.add(task);
+                }
+            } else if (number(task.get("reviewRound")) == 1) {
+                firstTimeCompleted++;
+            }
+        }
+
+        Collections.sort(attentionTasks, new Comparator<Map<String, Object>>() {
+            @Override
+            public int compare(Map<String, Object> first, Map<String, Object> second) {
+                return text(first.get("deadline")).compareTo(text(second.get("deadline")));
+            }
+        });
+
+        result.put("tasks", userTasks);
+        result.put("openTasks", openTasks);
+        result.put("attentionTasks", attentionTasks);
         result.put("completed", completedTasks);
+        result.put("firstTimePercent", completedTasks.isEmpty() ? 0
+                : Math.round(firstTimeCompleted * 100.0f / completedTasks.size()));
         result.put("hours", hours);
         result.put("skillRows", skillRows);
         result.put("assignmentCount", assignmentIds.size());
@@ -446,6 +496,7 @@ public class WorkspaceAnalyticsService {
                     row.put("name", person == null ? "Unknown member" : person.getOrDefault("name", "Unknown member"));
                     row.put("assigned", mine.size());
                     row.put("completed", completed);
+                    row.put("firstTimePercent", completed == 0 ? 0 : Math.round(firstTime * 100.0f / completed));
                     row.put("firstTime", (completed == 0 ? 0 : Math.round(firstTime * 100.0f / completed)) + "%");
                     row.put("onTime", (completed == 0 ? 0 : Math.round(onTime * 100.0f / completed)) + "%");
                     row.put("reviewsGiven", reviewsGiven);
