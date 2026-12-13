@@ -146,7 +146,7 @@ function render() {
       <aside class="sidebar">
         <div class="brand-lockup"><div class="brand-mark">K</div><div><div class="brand-name">kormochitro</div><div class="brand-tag">TEAMWORK, MADE VISIBLE</div></div></div>
         <div class="workspace-label">WORKSPACE</div>
-        <nav class="side-nav">${pages.map(p => { const count = p === "Notifications" ? (s.notifications || []).filter(item => !item.readAt).length : (p === "My Work" && user.role === "STUDENT" ? reviewQueue(s, user).length : 0); return `<button class="nav-item ${activePage === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${count ? `<span class="nav-count">${count}</span>` : ""}</button>`; }).join("")}</nav>
+        <nav class="side-nav">${pages.map(p => { const count = p === "Notifications" ? (s.javaAnalytics?.unreadNotificationCount ?? (s.notifications || []).filter(item => !item.readAt).length) : (p === "My Work" && user.role === "STUDENT" ? reviewQueue(s, user).length : 0); return `<button class="nav-item ${activePage === p ? "active" : ""}" data-action="navigate" data-page="${esc(p)}"><span class="nav-icon">${navIcon(p)}</span><span>${esc(p)}</span>${count ? `<span class="nav-count">${count}</span>` : ""}</button>`; }).join("")}</nav>
         <div class="sidebar-bottom"><div class="sidebar-demo"><span class="pulse-dot"></span><div><b>${isCloudMode() ? "Connected workspace" : "Demo mode"}</b><small>${isCloudMode() ? "Shared Supabase data" : "Data stays in this browser"}</small></div></div><button class="nav-item logout" data-action="logout"><span class="nav-icon">↪</span><span>Log out</span></button><div class="sidebar-version">KORMOCHITRO · ${isCloudMode() ? "CORE 0.6" : "DEMO"}</div></div>
       </aside>
       <main class="main-area">
@@ -200,10 +200,12 @@ function renderResources(s, user) {
     ? s.projects.filter(project => teacherAssignments(s, user).some(assignment => assignment.id === project.assignmentId))
     : userProjects(s, user);
   const projectMap = new Map(projects.map(project => [project.id, project]));
-  const acceptedTasks = s.tasks.filter(task => task.status === "COMPLETED" && projectMap.has(task.projectId));
-  const resources = acceptedTasks.flatMap(task =>
-    (s.submissions || []).filter(entry => entry.taskId === task.id && entry.round === task.reviewRound).map(entry => ({ task, entry, project: projectMap.get(task.projectId) }))
-  ).sort((a, b) => String(b.entry.createdAt).localeCompare(String(a.entry.createdAt)));
+  const resources = Array.isArray(s.javaAnalytics?.acceptedResources)
+    ? s.javaAnalytics.acceptedResources
+    : s.tasks.filter(task => task.status === "COMPLETED" && projectMap.has(task.projectId)).flatMap(task =>
+      (s.submissions || []).filter(entry => entry.taskId === task.id && entry.round === task.reviewRound)
+        .map(entry => ({ task, entry, project: projectMap.get(task.projectId) }))
+    ).sort((a, b) => String(b.entry.createdAt).localeCompare(String(a.entry.createdAt)));
   const content = resources.length
     ? '<div class="resource-list">' + resources.map(({task,entry,project}) => '<section class="panel resource-card"><div class="resource-meta"><span>' + esc(project.name) + '</span>' + badge('Accepted', 'success') + '</div><h3>' + esc(task.title) + '</h3><p>Contributed by ' + esc(fullName(s, entry.submittedBy)) + ' · Accepted work · ' + fmtDate(entry.createdAt) + '</p>' + renderSubmissionEntry(s, entry) + '</section>').join("") + '</div>'
     : empty("No accepted resources yet", "When a team's submission is accepted, its file or link automatically appears here.");
@@ -212,7 +214,7 @@ function renderResources(s, user) {
 
 function renderNotifications(s, user) {
   const notifications = (s.notifications || []).slice().sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  const unread = notifications.filter(item => !item.readAt).length;
+  const unread = s.javaAnalytics?.unreadNotificationCount ?? notifications.filter(item => !item.readAt).length;
   const content = notifications.length
     ? '<div class="notification-list">' + notifications.map(item => '<button class="notification-row ' + (item.readAt ? '' : 'unread') + '" data-action="open-notification" data-id="' + item.id + '" data-page="' + esc(item.targetPage || (user.role === "TEACHER" ? "Monitor" : "My Work")) + '" data-task="' + esc(item.taskId || '') + '" data-team="' + esc(item.teamId || '') + '"><span class="notification-dot"></span><span class="notification-copy"><b>' + esc(item.title) + '</b><small>' + fmtDateTime(item.createdAt) + '</small><span>' + esc(item.body) + '</span></span><span class="row-arrow">→</span></button>').join("") + '</div>'
     : empty("You're all caught up", "Task assignments, handovers, submissions and review updates will appear here.");
