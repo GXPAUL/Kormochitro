@@ -987,13 +987,14 @@ document.addEventListener("submit", async event => {
       const file = data.get("roster");
       const assignment = s.assignments.find(a => a.id === data.get("assignmentId"));
       if (!file || !assignment) throw new Error("Choose an assignment and CSV file.");
-      const students = parseRosterCsv(await file.text());
+      const csvText = await file.text();
       if (isCloudMode()) {
-        const summary = await importCloudRoster(assignment.id, students);
+        const summary = await importCloudRoster(assignment.id, csvText);
         await refreshConnectedWorkspace();
         render();
         toast(`Roster imported: ${summary.memberships_added} student(s) added, ${summary.teams_created} team(s) created, ${summary.already_assigned} already assigned.`);
       } else {
+        const students = parseRosterCsv(csvText);
         const rows = [["StudentID", "Name", "Email", "Team", "Topic"], ...students.map(student => [student.studentId, student.name, student.email, student.team, student.topic])];
         const summary = updateState(state => importRoster(state, assignment, rows));
         render();

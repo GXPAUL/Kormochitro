@@ -23,6 +23,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | PATCH /api/notifications/{notificationId}/read | Marks one notification as read |
 | PATCH /api/notifications/read-all | Marks the signed-in user's unread notifications as read |
 | POST /api/assignments | Validates and creates a teacher assignment with a Java-generated join code |
+| POST /api/assignments/{assignmentId}/roster | Parses and validates a CSV roster in Java, then calls the existing secure roster-import database function |
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
 | GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |

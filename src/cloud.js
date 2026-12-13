@@ -1,4 +1,5 @@
 import { supabase } from "./supabase-client.js";
+import { parseRosterCsv } from "./roster.js";
 import { assignmentTypeFor } from "./data.js";
 
 let JAVA_API_URL = String(import.meta.env.VITE_JAVA_API_URL || "");
@@ -698,7 +699,16 @@ export async function teacherCloudDecision(taskId, decision, note) {
 }
 
 
-export async function importCloudRoster(assignmentId, students) {
+export async function importCloudRoster(assignmentId, csvText) {
+  if (JAVA_API_URL) {
+    return callJavaApi(
+      "/api/assignments/" + encodeURIComponent(assignmentId) + "/roster",
+      "POST",
+      { csv: csvText }
+    );
+  }
+
+  const students = parseRosterCsv(csvText);
   const rows = students.map(student => ({
     student_id: student.studentId,
     name: student.name,
@@ -711,9 +721,7 @@ export async function importCloudRoster(assignmentId, students) {
     p_rows: rows
   };
 
-  return JAVA_API_URL
-    ? callJavaRpc("import_assignment_roster", parameters)
-    : unwrap(await supabase.rpc("import_assignment_roster", parameters));
+  return unwrap(await supabase.rpc("import_assignment_roster", parameters));
 }
 
 
