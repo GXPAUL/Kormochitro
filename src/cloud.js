@@ -1,7 +1,11 @@
 import { supabase } from "./supabase-client.js";
 import { assignmentTypeFor } from "./data.js";
 
-const JAVA_API_URL = String(import.meta.env.VITE_JAVA_API_URL || "").replace(/\\/+$/, "");
+let JAVA_API_URL = String(import.meta.env.VITE_JAVA_API_URL || "");
+
+while (JAVA_API_URL.endsWith("/")) {
+  JAVA_API_URL = JAVA_API_URL.substring(0, JAVA_API_URL.length - 1);
+}
 
 async function callJavaApi(path, method = "GET") {
   const session = unwrap(await supabase.auth.getSession()).session;
