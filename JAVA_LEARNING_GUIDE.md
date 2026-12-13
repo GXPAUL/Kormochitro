@@ -379,7 +379,7 @@ The workspace service loads the user's allowed records and passes the mapped wor
 - Teacher attention alerts for overdue tasks, stalled work and slow reviews.
 - Assignment report rows, including first-time completion, on-time completion, reviews given and attention flags.
 
-The results are returned in the workspace field called `javaAnalytics`.
+The results are returned in the workspace field called `javaAnalytics`. The same service also builds the signed-in student's basic portfolio data: assigned tasks, completed tasks, total logged hours, assignment count and skill records showing declared, submitted, verified and first-time work. In connected mode, `portfolioForUser` reads those Java results; the browser retains the original calculation for local demo mode.
 
 In connected mode, the existing functions in `engine.js` read those Java results. In local demo mode, the Java results do not exist, so the original JavaScript calculations are still used. This lets us migrate the actual connected backend without breaking the local demo.
 
@@ -408,7 +408,7 @@ When an API request fails, Java should return a useful HTTP error instead of exp
 
 This is an example of inheritance: `ApiException` is a specialised type of runtime exception.
 
-## 15. Java concepts used in our project
+## 16. Java concepts used in our project
 
 | Java concept | Where it appears | What it means |
 |---|---|---|
@@ -428,7 +428,7 @@ This is an example of inheritance: `ApiException` is a specialised type of runti
 
 We intentionally keep the code understandable. We do not need advanced Java shortcuts to explain this project.
 
-## 16. How to explain one feature to the teacher
+## 17. How to explain one feature to the teacher
 
 Use this order when explaining any feature:
 
@@ -442,7 +442,7 @@ Use this order when explaining any feature:
 
 Do not claim that Java performs a database rule when that rule is actually enforced by PostgreSQL. Explaining that separation correctly is part of understanding our architecture.
 
-## 17. How to run and test the backend
+## 18. How to run and test the backend
 
 Requirements: Java 17 and Maven.
 
@@ -470,7 +470,7 @@ Useful checks:
 
 A passing build is not the same as a complete end-to-end test of every feature. Real account, team, task, review, submission and teacher-report flows still need acceptance testing.
 
-## 18. The current migration boundary
+## 19. The current migration boundary
 
 Current branch: `java-backend-mvp`.
 
