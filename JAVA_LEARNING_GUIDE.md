@@ -507,3 +507,104 @@ However:
 - The main application branch has not been replaced by this migration branch.
 
 The goal is not to remove database security. The goal is to move the application-facing backend work into understandable Java while keeping the existing database protections intact.
+
+## 20. Workspace analytics: why Java calculates the dashboard
+
+File: `backend/src/main/java/com/kormochitro/service/WorkspaceAnalyticsService.java`
+
+The workspace endpoint first loads the rows that the signed-in user is allowed to see. The analytics service then calculates useful totals and grouped results from those rows. It does not use an administrator key or bypass database permissions.
+
+The important idea is that the database supplies the authorised data, and Java turns that data into values the screens can display.
+
+### Main calculation flow
+
+1. `WorkspaceService` loads the workspace data using the user's access token.
+2. `WorkspaceAnalyticsService.buildAnalytics(...)` receives that workspace and the signed-in user's ID.
+3. The service reads the lists of assignments, teams, tasks, reviews, notifications and other workspace records.
+4. Helper methods count, group and sort those records.
+5. The finished analytics map is attached to the workspace response as `javaAnalytics`.
+6. The frontend reads those prepared values instead of recalculating them in connected mode.
+
+### Examples of what Java calculates
+
+| Result | What Java does |
+|---|---|
+| Team completion | Counts completed tasks and calculates a percentage |
+| Member task load | Counts each member's assigned, completed and open tasks |
+| Team status counts | Groups tasks into pending, in-progress, in-review and completed |
+| Review queue | Excludes the student's own tasks and tasks already reviewed in the current round |
+| Review history | Groups votes by task and orders them by round and time |
+| Teacher attention | Finds overdue tasks, stalled work and reviews waiting too long |
+| Assignment report rows | Calculates assigned/completed totals, first-time acceptance, on-time work, reviews and flags |
+| Student portfolio | Collects the student's task totals, open work, attention tasks, hours and skill figures |
+| Accepted resources | Groups accepted submission resources for the resource screen |
+| Notifications | Counts unread notifications |
+| Handovers | Groups unresolved handover requests by team |
+| Assignment summaries | Calculates team, student and task totals for teacher assignment cards |
+
+### Java concepts in this service
+
+- **Method:** Each calculation has a named method, such as `buildReportRows` or `buildAttentionItems`.
+- **Map:** Stores values under a key. For example, report rows are stored under an assignment ID.
+- **List:** Stores multiple teams, tasks, reviews or report rows.
+- **Loop:** Visits each record so Java can count or group it.
+- **if condition:** Checks status, ownership or dates before including a record.
+- **Comparator:** Defines the order for review history and attention alerts.
+- **LocalDate:** Compares calendar dates, such as a task deadline.
+- **Instant:** Compares exact timestamps, such as when a task was last updated.
+
+A useful example to explain is a team completion percentage:
+
+`completed tasks / all team tasks * 100`
+
+If a team has 8 tasks and 6 are completed, Java returns 75. The frontend is responsible for displaying that number as a progress bar or label.
+
+### Important boundary
+
+The analytics service is not an authorisation system. It must only calculate from the workspace rows already returned under the user's token and database RLS policies. Do not replace those reads with a service-role key just to make more records visible.
+
+## 21. Teacher student portfolio: assembling the report in Java
+
+Files:
+- `backend/src/main/java/com/kormochitro/service/TeacherPortfolioService.java`
+- `backend/src/main/java/com/kormochitro/service/PortfolioService.java`
+- `backend/src/main/java/com/kormochitro/controller/PortfolioController.java`
+
+The teacher portfolio is the detailed student report shown from the teacher account. It brings together the student's profile, team membership, assignments, tasks, submissions and reviews.
+
+### Request flow
+
+1. The teacher opens a student's report in the frontend.
+2. The frontend calls the named Java portfolio endpoint.
+3. `PortfolioController` receives the request and passes the authenticated teacher identity to the service.
+4. `TeacherPortfolioService.loadReport(...)` checks the teacher role and reads the related records using the teacher's access token.
+5. Database RLS decides which student and team records the teacher is allowed to read.
+6. `PortfolioService` calculates the portfolio summary, including skill figures and task totals.
+7. Java returns the report data in the shape expected by the existing report screen.
+
+### Why the service is split in two
+
+- `TeacherPortfolioService` is responsible for collecting the related records and assembling the detailed report.
+- `PortfolioService` is responsible for calculating the summary from the collected records.
+- `PortfolioController` handles the HTTP request and response; it should not contain all the report calculations itself.
+
+### Concepts to explain
+
+- **Service class:** Keeps feature work outside the controller.
+- **Method calls:** The controller calls the report service, which calls the summary service.
+- **List:** Holds related tasks, reviews, submissions and team records.
+- **Map:** Holds a row of data using field names such as `id`, `name` or `status`.
+- **for loop and if:** Match the student's tasks to the correct team and assignment.
+- **Encapsulation:** Each service keeps its work in methods rather than making the controller responsible for every step.
+
+### Security explanation
+
+The teacher's access token is used for normal data reads. PostgreSQL RLS remains the final authority over which records that teacher can see. Java also checks that the requester has the teacher role. The service must not use a service-role key to fetch an unrestricted student report.
+
+## 22. How to explain the Java migration honestly
+
+A useful explanation for a presentation is:
+
+> We moved the application-facing backend operations into Java using Spring Boot. The Java controllers receive requests, services validate and coordinate the work, and Supabase remains our authentication and database platform. PostgreSQL still enforces row-level security and performs selected multi-row transactions atomically. This avoids weakening the existing security just to claim that every database operation is Java.
+
+Do not say that the entire application is written in Java. The frontend is still JavaScript, Supabase Auth still manages the browser session, and some protected database operations remain PostgreSQL functions called through Java.
