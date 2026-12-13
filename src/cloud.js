@@ -122,6 +122,10 @@ function mapTask(row) {
 }
 
 export async function loadCloudWorkspace(authUser) {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/workspace");
+  }
+
   const [profile, profiles, assignments, teams, members, tasks, progress, submissions, reviews, audit, notifications, handoverRequests, distributions, distributionParents] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", authUser.id).single(),
     supabase.from("profiles").select("*"),
