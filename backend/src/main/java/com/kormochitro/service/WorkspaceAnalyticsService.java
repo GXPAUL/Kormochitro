@@ -170,7 +170,7 @@ public class WorkspaceAnalyticsService {
         result.put("reviewQueueTaskIds", reviewQueueTaskIds);
         result.put("attentionItems", attentionItems);
         result.put("reportRows", reportRows);
-        result.put("studentPortfolio", buildStudentPortfolio(userId, projects, tasks, progress));
+        result.put("studentPortfolio", buildStudentPortfolio(userId, projects, tasks, progress, today));
         return result;
     }
 
@@ -178,7 +178,8 @@ public class WorkspaceAnalyticsService {
             String userId,
             List<Map<String, Object>> projects,
             List<Map<String, Object>> tasks,
-            List<Map<String, Object>> progress) {
+            List<Map<String, Object>> progress,
+            LocalDate today) {
         List<Map<String, Object>> userTasks = new ArrayList<>();
         List<Map<String, Object>> completedTasks = new ArrayList<>();
         Set<String> assignmentIds = new HashSet<>();
@@ -260,7 +261,6 @@ public class WorkspaceAnalyticsService {
         List<Map<String, Object>> openTasks = new ArrayList<>();
         List<Map<String, Object>> attentionTasks = new ArrayList<>();
         int firstTimeCompleted = 0;
-        LocalDate today = LocalDate.now(APP_TIME_ZONE);
         LocalDate attentionDate = today.plusDays(2);
 
         for (Map<String, Object> task : userTasks) {
