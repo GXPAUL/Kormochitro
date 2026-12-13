@@ -1,9 +1,10 @@
 import { TASK_TYPES, ASSIGNMENT_TYPE_LABELS, assignmentTypeFor } from "./data.js";
+import { buildStudentPortfolioSummary } from "./student-portfolio.js";
 import { createTaskDistributionPlan } from "./task-distribution.js";
 import { parseRosterCsv } from "./roster.js";
 import { loadState, getState, updateState, resetState, setSessionUser, getCurrentUser, uid, isCloudMode, setCloudWorkspace, useDemoWorkspace } from "./store.js";
 import { supabase } from "./supabase-client.js";
-import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, reassignCloudTask, createCloudFlexibleTask, requestCloudHandover, resolveCloudHandover, markCloudNotificationRead, markAllCloudNotificationsRead, generateCloudTaskDistribution } from "./cloud.js";
+import { signInWithLoginId, registerStudent, signOutCloud, getExistingSession, loadCloudWorkspace, createCloudAssignment, lookupCloudAssignment, createCloudTeam, joinCloudTeam, submitCloudTask, castCloudVote, teacherCloudDecision, importCloudRoster, reassignCloudTask, createCloudFlexibleTask, requestCloudHandover, resolveCloudHandover, markCloudNotificationRead, markAllCloudNotificationsRead, generateCloudTaskDistribution, loadTeacherStudentPortfolio } from "./cloud.js";
 import {
   todayISO, nowISO, addDays, daysBetween, fmtDate, fmtDateTime, fullName, shortName,
   getUserProjects, getUserAssignments, joinableAssignment, createAssignment, createTeam,
@@ -14,7 +15,7 @@ import {
 } from "./engine.js";
 
 const app = document.querySelector("#app");
-const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", statusFilter: "ALL", monitorView: "attention", toastTimer: null };
+const ui = { page: "", authMode: "login", authError: "", joinAssignmentId: "", joinAssignment: null, joinTeams: [], selectedAssignmentId: "", selectedTeamId: "", selectedStudentId: "", portfolioReport: null, statusFilter: "ALL", monitorView: "attention", toastTimer: null };
 
 const esc = (value = "") => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const initials = (name = "?") => name.split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
@@ -282,6 +283,98 @@ function renderTeacherTeamDetail(s, project, teacher) {
   return '<section class="panel team-detail-panel"><div class="panel-title-row"><div><div class="eyebrow">TEAM INSPECTION</div><h2>' + esc(project.name) + '</h2><p>' + esc(project.topic) + ' · Created by ' + esc(fullName(s, project.createdBy)) + '</p></div>' + badge(completion + '% complete', "success") + '</div><div class="member-chips">' + members.map(member => '<span class="member-chip"><span class="avatar tiny-avatar">' + initials(member.name) + '</span><span><b>' + esc(member.name) + '</b><small>' + (member.id === project.createdBy ? "Team lead" : "Member") + '</small></span><button class="text-btn small" type="button" data-action="view-student-record" data-id="' + member.id + '" data-assignment-id="' + project.assignmentId + '">View record</button></span>').join("") + '</div><div class="team-progress-summary"><div class="team-progress-heading"><div><span class="eyebrow">ACCEPTED TASKS</span><strong>' + completion + '%</strong></div><span>' + tasks.filter(task => task.status === "COMPLETED").length + ' / ' + tasks.length + '</span></div><div class="progress-track large"><span style="width:' + completion + '%"></span></div></div>' + renderTaskDistributionPanel(s, project, teacher, tasks, true) + '<div class="table-wrap"><table class="data-table wide-table"><thead><tr><th>Task</th><th>Owner</th><th>Deadline</th><th>Status</th><th>Evidence</th><th>Peer votes</th><th>Teacher decision</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="audit-section"><div class="section-heading"><div><h3>Audit trail</h3><p>Assignments, reassignment, submissions and teacher decisions.</p></div></div>' + (audit.length ? audit.map(entry => '<div class="audit-row"><span class="audit-mark">↳</span><div><b>' + esc(entry.action.replaceAll("_", " ")) + '</b><small>' + esc(fullName(s, entry.actorId)) + ' · ' + fmtDateTime(entry.createdAt) + '</small><p>' + esc(entry.note || "—") + '</p></div></div>').join("") : '<span class="muted">No recorded activity yet.</span>') + '</div></section>';
 }
 
+function renderStudentPortfolioReport(report) {
+  const view = buildStudentPortfolioSummary(report);
+  const projectCards = view.projects.map(project => {
+    const typeLabel = project.assignmentType === "PRESENTATION" ? "Presentation" : "Lab project";
+    const tasks = Array.isArray(project.tasks) ? project.tasks : [];
+    const done = tasks.filter(task => task.status === "COMPLETED").length;
+    const sampleBadge = project.isDemo ? badge("Sample showcase", "warning") : badge("Recorded activity", "success");
+    const technologyList = (project.technologies || []).map(item => '<span class="portfolio-tech-chip">' + esc(item) + '</span>').join("");
+    const taskRows = tasks.length ? tasks.map(task =>
+      '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.description || "") + '</small></td><td>' + esc(task.taskType || "—") + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td></tr>'
+    ).join("") : '<tr><td colspan="3" class="muted">Participation is recorded; no individual task rows are attached to this project.</td></tr>';
+    return '<article class="portfolio-project-card">' +
+      '<div class="portfolio-project-top"><div><div class="portfolio-project-tags">' + badge(typeLabel, "indigo") + sampleBadge + '</div><h3>' + esc(project.title) + '</h3><p>' + esc(project.courseName || project.courseLabel || "Academic project") + ' · ' + esc(project.teamName || "Team not recorded") + '</p></div><div class="portfolio-project-count"><b>' + done + '/' + tasks.length + '</b><small>completed tasks</small></div></div>' +
+      '<div class="portfolio-project-topic">' + esc(project.topic || "Project topic not recorded") + '</div>' +
+      (project.roleTitle ? '<p class="portfolio-role"><b>Contribution area:</b> ' + esc(project.roleTitle) + '</p>' : '') +
+      (project.summary ? '<p>' + esc(project.summary) + '</p>' : '') +
+      (project.contribution ? '<p class="portfolio-contribution">' + esc(project.contribution) + '</p>' : '') +
+      (technologyList ? '<div class="portfolio-tech-list">' + technologyList + '</div>' : '') +
+      '<div class="portfolio-task-table"><table class="data-table"><thead><tr><th>Task / contribution</th><th>Task type</th><th>Status</th></tr></thead><tbody>' + taskRows + '</tbody></table></div>' +
+      '<div class="portfolio-project-foot"><span>' + (project.startDate ? 'Started ' + fmtDate(project.startDate) : 'Project participation') + '</span><span>' + esc(project.source || (project.isDemo ? "Sample showcase" : "Recorded activity")) + '</span></div>' +
+      '</article>';
+  }).join("");
+
+  const skillCards = view.skills.map(skill => {
+    const progress = Math.min(100, Math.round(skill.completedCount / 10 * 100));
+    const sourceText = skill.sampleCount
+      ? skill.recordedCount + ' recorded · ' + skill.sampleCount + ' sample'
+      : skill.recordedCount + ' recorded';
+    return '<article class="portfolio-skill-card">' +
+      '<div class="portfolio-skill-head"><div><h3>' + esc(skill.label) + '</h3><p>' + esc(skill.detail) + '</p></div><span class="portfolio-skill-level">' + esc(skill.level) + '</span></div>' +
+      '<div class="portfolio-skill-meter"><span style="width:' + progress + '%"></span></div>' +
+      '<div class="portfolio-skill-meta"><b>' + skill.completedCount + ' completed task' + (skill.completedCount === 1 ? '' : 's') + '</b><span>' + esc(sourceText) + '</span></div>' +
+      '</article>';
+  }).join("");
+
+  return '<div class="portfolio-report-page">' +
+    '<div class="portfolio-report-toolbar no-print"><button class="outline-btn" data-action="portfolio-back">← Back to student records</button><div><button class="outline-btn" data-action="portfolio-csv">Export CSV</button><button class="primary-btn" data-action="portfolio-print">Export PDF / Print</button></div></div>' +
+    '<article class="portfolio-report-document">' +
+      '<div class="portfolio-report-masthead"><div><span class="eyebrow">KORMOCHITRO · STUDENT PORTFOLIO</span><h1>' + esc(view.student.name || "Student") + '</h1><p>Student ID ' + esc(view.student.loginId || "—") + ' · ' + esc(view.student.email || "") + '</p></div><div class="portfolio-report-stamp"><b>TEACHER VIEW</b><span>Graduate portfolio preview</span></div></div>' +
+      (view.sampleProjectCount ? '<div class="portfolio-sample-notice"><b>Preview includes sample showcase content.</b><span>' + view.sampleProjectCount + ' illustrative projects and ' + view.sampleCompletedTaskCount + ' sample task completions are marked separately and are not verified academic records.</span></div>' : '') +
+      '<section class="portfolio-report-summary"><div class="eyebrow">QUICK SUMMARY</div><p>' + esc(view.summary) + '</p></section>' +
+      '<section class="portfolio-report-metrics">' +
+        '<div><span>PROJECTS</span><b>' + view.projectCount + '</b><small>' + view.recordedProjectCount + ' recorded · ' + view.sampleProjectCount + ' sample</small></div>' +
+        '<div><span>COMPLETED TASKS</span><b>' + view.completedTaskCount + '</b><small>' + view.recordedCompletedTaskCount + ' recorded · ' + view.sampleCompletedTaskCount + ' sample</small></div>' +
+        '<div><span>PRESENTATIONS</span><b>' + view.presentationProjectCount + '</b><small>Presentation-based projects</small></div>' +
+        '<div><span>SKILL AREAS</span><b>' + view.skills.length + '</b><small>Based on completed task types</small></div>' +
+      '</section>' +
+      '<section class="portfolio-report-section"><div class="portfolio-section-heading"><div><span class="eyebrow">CAPABILITY SNAPSHOT</span><h2>Skills & activity levels</h2><p>Levels are activity indicators calculated from completed tasks, not formal examinations or professional certification.</p></div></div>' +
+        (skillCards ? '<div class="portfolio-skill-grid">' + skillCards + '</div>' : '<p class="muted">No completed tasks have been recorded yet.</p>') +
+        '<div class="portfolio-level-legend"><b>Level guide</b><span>1–2 Beginner</span><span>3–5 Developing</span><span>6–9 Proficient</span><span>10+ Advanced</span></div>' +
+      '</section>' +
+      '<section class="portfolio-report-section"><div class="portfolio-section-heading"><div><span class="eyebrow">PROJECT HISTORY</span><h2>Projects & presentations</h2><p>Recorded assignment participation is separated from illustrative sample showcase projects.</p></div><div class="portfolio-project-type-counts"><span>' + view.labProjectCount + ' lab projects</span><span>' + view.presentationProjectCount + ' presentations</span></div></div>' +
+        '<div class="portfolio-project-list">' + (projectCards || '<p class="muted">No projects have been recorded yet.</p>') + '</div>' +
+      '</section>' +
+      '<footer class="portfolio-report-footer"><span>Generated from Kormochitro student and task records.</span><span>Generated ' + esc(view.generatedAt ? fmtDateTime(view.generatedAt) : fmtDateTime(nowISO())) + '</span></footer>' +
+    '</article>' +
+  '</div>';
+}
+
+function exportStudentPortfolioCsv(report) {
+  const view = buildStudentPortfolioSummary(report);
+  const rows = [
+    ["Section","Student","Project","Course","Project Type","Role / Contribution","Task","Task Type","Status","Source"]
+  ];
+  rows.push(["Summary",view.student.name,"","","","","Projects: " + view.projectCount + "; Completed tasks: " + view.completedTaskCount,"","","Recorded projects: " + view.recordedProjectCount + "; Sample projects: " + view.sampleProjectCount]);
+  view.projects.forEach(project => {
+    const tasks = Array.isArray(project.tasks) ? project.tasks : [];
+    if (!tasks.length) rows.push(["Project",view.student.name,project.title,project.courseName || project.courseLabel,project.assignmentType,project.roleTitle || "", "", "", "Participation",project.isDemo ? "Sample showcase" : "Recorded activity"]);
+    tasks.forEach(task => rows.push([
+      "Task",view.student.name,project.title,project.courseName || project.courseLabel,project.assignmentType,
+      project.roleTitle || "",task.title,task.taskType,statusLabel(task.status),
+      project.isDemo ? "Sample showcase" : "Recorded activity"
+    ]));
+  });
+  view.skills.forEach(skill => rows.push([
+    "Skill",view.student.name,"","","",skill.label,
+    skill.completedCount + " completed tasks (" + skill.recordedCount + " recorded, " + skill.sampleCount + " sample)",
+    skill.taskType,skill.level,"Activity-based level"
+  ]));
+  const csv = rows.map(row => row.map(value => '"' + String(value ?? "").replaceAll('"','""') + '"').join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "kormochitro-portfolio-" + String(view.student.loginId || "student") + ".csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  toast("Student portfolio CSV exported.");
+}
+
 function renderTeacherStudents(s, user) {
   const assignments = teacherAssignments(s, user);
   const current = selectedAssignment(s, user);
@@ -293,14 +386,18 @@ function renderTeacherStudents(s, user) {
   const assignmentSelect = '<select class="compact-select" data-change="assignment-select">' + assignments.map(item => '<option value="' + item.id + '" ' + (item.id === current?.id ? "selected" : "") + '>' + esc(item.title) + '</option>').join("") + '</select>';
   if (!current) return pageHeading("TEACHER WORKSPACE", "Student records", "Review assigned and accepted work.", assignmentSelect) + empty("No assignments yet", "Create an assignment and invite students first.");
   if (!selected) return pageHeading("TEACHER WORKSPACE", "Student records", "Review assigned and accepted work.", assignmentSelect) + empty("No students yet", "Students appear after they join an assignment.");
+  if (ui.portfolioReport?.student?.id === selected.id) return renderStudentPortfolioReport(ui.portfolioReport);
   const selectedProjects = projects.filter(project => project.memberIds.includes(selected.id));
   const tasks = s.tasks.filter(task => task.assigneeId === selected.id && selectedProjects.some(project => project.id === task.projectId));
   const completed = tasks.filter(task => task.status === "COMPLETED");
   const firstTime = completed.length ? Math.round(completed.filter(task => task.reviewRound === 1).length / completed.length * 100) : 0;
   const studentSelect = '<select class="compact-select" data-change="student-select">' + students.map(student => '<option value="' + student.id + '" ' + (student.id === selected.id ? "selected" : "") + '>' + esc(student.name) + ' · ' + esc(student.loginId) + '</option>').join("") + '</select>';
   const taskRows = tasks.slice().sort((x, y) => y.deadline.localeCompare(x.deadline)).map(task => '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType) + '</small></td><td>' + esc(projectForTask(s, task)?.name || "Team") + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td></tr>').join("");
+  const portfolioButton = isCloudMode()
+    ? '<button class="primary-btn" data-action="open-student-portfolio" data-id="' + selected.id + '" data-assignment-id="' + current.id + '">Open graduate portfolio →</button>'
+    : '';
   return pageHeading("TEACHER WORKSPACE", "Student records", "A clear record of tasks assigned and accepted in this class.", assignmentSelect) +
-    '<section class="panel student-record-filters"><div><label>Student</label>' + studentSelect + '</div><div class="record-scope-note"><span class="eyebrow">RECORD SCOPE</span><p>Only teams and assignments you teach are included.</p></div></section>' +
+    '<section class="panel student-record-filters"><div><label>Student</label>' + studentSelect + '</div><div class="record-scope-note"><span class="eyebrow">RECORD SCOPE</span><p>Only teams and assignments you teach are included.</p></div><div class="student-portfolio-action">' + portfolioButton + '</div></section>' +
     '<section class="portfolio-hero teacher-student-hero"><div><span class="eyebrow">STUDENT WORK RECORD</span><h2>' + esc(selected.name) + '</h2><p>' + esc(selected.loginId) + ' · ' + esc(selected.email || "No email") + '</p></div><div class="portfolio-score"><b>' + completed.length + '</b><span>accepted tasks</span></div></section>' +
     '<div class="portfolio-stats"><div><span>ASSIGNED TASKS</span><b>' + tasks.length + '</b></div><div><span>ACCEPTED TASKS</span><b>' + completed.length + '</b></div><div><span>OPEN TASKS</span><b>' + (tasks.length - completed.length) + '</b></div><div><span>FIRST-TIME ACCEPTED</span><b>' + firstTime + '%</b></div></div>' +
     '<section class="panel"><div class="section-heading"><div><h2>Assigned work</h2><p>Each task has evidence and review history where submitted.</p></div></div>' + (taskRows ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Team</th><th>Deadline</th><th>Status</th></tr></thead><tbody>' + taskRows + '</tbody></table></div>' : empty("No assigned work yet", "Tasks appear when a team lead distributes work.")) + '</section>';
@@ -612,6 +709,28 @@ document.addEventListener("click", async event => {
       ui.monitorView = "students";
       ui.page = "Monitor";
       render();
+    } else if (action === "open-student-portfolio") {
+      if (user?.role !== "TEACHER" || !isCloudMode()) throw new Error("Only signed-in teachers can open connected student portfolio reports.");
+      const targetId = button.dataset.id;
+      const assignmentId = button.dataset.assignmentId;
+      const targetProject = s.projects.find(project => project.assignmentId === assignmentId && project.memberIds.includes(targetId) && teacherAssignments(s, user).some(a => a.id === project.assignmentId));
+      if (!targetProject) throw new Error("This student is not part of an assignment you teach.");
+      ui.selectedAssignmentId = targetProject.assignmentId;
+      ui.selectedStudentId = targetId;
+      toast("Building portfolio from recorded student activity…", "info");
+      ui.portfolioReport = await loadTeacherStudentPortfolio(targetId);
+      ui.monitorView = "students";
+      ui.page = "Monitor";
+      render();
+    } else if (action === "portfolio-back") {
+      ui.portfolioReport = null;
+      render();
+    } else if (action === "portfolio-print") {
+      if (user?.role !== "TEACHER" || !ui.portfolioReport) throw new Error("Portfolio export is available from the teacher report view.");
+      window.print();
+    } else if (action === "portfolio-csv") {
+      if (user?.role !== "TEACHER" || !ui.portfolioReport) throw new Error("Portfolio export is available from the teacher report view.");
+      exportStudentPortfolioCsv(ui.portfolioReport);
     } else if (action === "download-roster-template") {
       const csv = "StudentID,Name,Email,Team,Topic\r\n";
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
@@ -645,11 +764,11 @@ document.addEventListener("change", event => {
     return;
   }
   if (field.dataset.change === "assignment-select") {
-    ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; render();
+    ui.selectedAssignmentId = field.value; ui.selectedTeamId = ""; ui.portfolioReport = null; render();
   } else if (field.dataset.change === "team-select") {
     ui.selectedTeamId = field.value; render();
   } else if (field.dataset.change === "student-select") {
-    ui.selectedStudentId = field.value; render();
+    ui.selectedStudentId = field.value; ui.portfolioReport = null; render();
   }
 });
 
