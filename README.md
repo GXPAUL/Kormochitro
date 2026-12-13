@@ -1,9 +1,16 @@
-# Kormochitro · v0.7.0
+# Kormochitro · v0.8.1
 
 Kormochitro is a lightweight student teamwork workspace for assignments, fixed task distribution, evidence submission, peer review, teacher oversight and shared accepted resources.
 
 **Live app:** https://gxpaul.github.io/Kormochitro/
 **Repository:** https://github.com/GXPAUL/Kormochitro
+
+## v0.8.1 — Assignment type simplification
+
+- Teacher assignment creation now offers only **Presentation** and **Lab project**.
+- New assignments support team sizes of 3, 4 or 5 only.
+- Legacy assignment records remain readable and are displayed using the closest new type label.
+- The database stores the assignment type explicitly and validates new records.
 
 ## v0.7 — Fixed parent-task distribution
 
@@ -29,12 +36,12 @@ Points represent the planned share defined by the template. They are not actual 
 - `src/app.js` — interface and event handling
 - `src/cloud.js` — Supabase data adapter
 - `src/task-distribution.js` — predefined templates and demo allocator
-- `supabase/migrations/20261212220000_fixed_task_distribution.sql` — template data, saved allocations, workload points and generation RPC
+- `supabase/migrations/20261212220000_fixed_task_distribution.sql` and `supabase/migrations/20261213030000_teacher_assignment_types.sql` — template data, saved allocations, workload points and generation RPC
 - `tests/task-distribution.test.mjs` — template and allocation tests
 
 ## Apply the database migration
 
-Run `20261212220000_fixed_task_distribution.sql` in the connected Supabase SQL editor before testing the connected workflow.
+Both migrations have been applied to the connected Supabase project. Apply them in order on any separate database before testing.
 
 ## Local checks
 
