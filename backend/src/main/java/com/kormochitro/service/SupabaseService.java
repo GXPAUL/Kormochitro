@@ -13,6 +13,9 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
 import java.util.List;
+import java.util.HashMap;
+import java.nio.charset.StandardCharsets;
+import org.springframework.web.util.UriUtils;
 
 @Service
 public class SupabaseService {
