@@ -2,7 +2,7 @@
 
 Beginner-friendly Java 17 + Spring Boot backend.
 
-See the project-root `JAVA_MIGRATION_GUIDE.md` for setup, endpoints, learning notes and migration status.
+See the project-root `JAVA_MIGRATION_GUIDE.md` for setup, endpoints and migration status. Use `JAVA_LEARNING_GUIDE.md` for a beginner-friendly walkthrough of the actual Java classes, request flow and concepts used in this project.
 
 ## Start
 
