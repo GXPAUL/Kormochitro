@@ -365,14 +365,26 @@ export async function createCloudAssignment(user, input) {
 }
 
 export async function lookupCloudAssignment(code) {
-  const assignmentRows = JAVA_API_URL
-    ? await callJavaRpc("lookup_assignment_by_code", { p_join_code: code })
-    : unwrap(await supabase.rpc("lookup_assignment_by_code", { p_join_code: code }));
+  let assignmentRows;
+  let teamRows = [];
+
+  if (JAVA_API_URL) {
+    const result = await callJavaApi("/api/assignments/lookup", "POST", { joinCode: code });
+    assignmentRows = result.assignment ? [result.assignment] : [];
+    teamRows = result.teams || [];
+  } else {
+    assignmentRows = unwrap(await supabase.rpc("lookup_assignment_by_code", { p_join_code: code }));
+    if (assignmentRows?.length) {
+      teamRows = unwrap(await supabase.rpc("list_joinable_teams", {
+        p_assignment_id: assignmentRows[0].id
+      })) || [];
+    }
+  }
+
   if (!assignmentRows?.length) throw new Error("No assignment found for that join code.");
+
   const assignment = mapAssignment(assignmentRows[0]);
-  const teamRows = (JAVA_API_URL
-    ? await callJavaRpc("list_joinable_teams", { p_assignment_id: assignment.id })
-    : unwrap(await supabase.rpc("list_joinable_teams", { p_assignment_id: assignment.id }))) || [];
+
   return {
     assignment,
     teams: teamRows.map(row => ({
@@ -389,23 +401,29 @@ export async function lookupCloudAssignment(code) {
 }
 
 export async function createCloudTeam(assignmentId, name, topic) {
-  const parameters = {
-    p_assignment_id: assignmentId,
-    p_name: String(name).trim(),
-    p_topic: String(topic).trim()
-  };
+  const cleanName = String(name).trim();
+  const cleanTopic = String(topic).trim();
 
-  return JAVA_API_URL
-    ? callJavaRpc("create_team_and_join", parameters)
-    : unwrap(await supabase.rpc("create_team_and_join", parameters));
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/assignments/" + encodeURIComponent(assignmentId) + "/teams", "POST", {
+      name: cleanName,
+      topic: cleanTopic
+    });
+  }
+
+  return unwrap(await supabase.rpc("create_team_and_join", {
+    p_assignment_id: assignmentId,
+    p_name: cleanName,
+    p_topic: cleanTopic
+  }));
 }
 
 export async function joinCloudTeam(teamId) {
-  const parameters = { p_team_id: teamId };
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/join", "POST");
+  }
 
-  return JAVA_API_URL
-    ? callJavaRpc("join_team_by_id", parameters)
-    : unwrap(await supabase.rpc("join_team_by_id", parameters));
+  return unwrap(await supabase.rpc("join_team_by_id", { p_team_id: teamId }));
 }
 
 export async function saveCloudSkills(teamId, userId, skills) {

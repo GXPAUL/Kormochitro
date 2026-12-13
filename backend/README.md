@@ -31,3 +31,8 @@ Task plan creation and rebalancing also use dedicated Java endpoints. Java check
 
 
 Extra tasks, task parts, task release, task reassignment, peer-review votes and teacher decisions now use dedicated Java methods in `TaskActionService`. Java checks required fields, task categories, effort points, task owners, review choices and decision reasons. The database still enforces the signed-in user's actual role, team relationship, task state and transaction rules.
+
+
+## Team operations
+
+Assignment-code lookup, team creation and team joining now use `TeamService`. It checks incoming text and prepares the database requests. Supabase still validates student roles, the assignment code, duplicate team membership and team capacity, and saves the team and membership together.

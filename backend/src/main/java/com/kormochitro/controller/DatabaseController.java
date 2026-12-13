@@ -22,10 +22,6 @@ public class DatabaseController {
     public DatabaseController(SupabaseService supabaseService) {
         this.supabaseService = supabaseService;
 
-        allowedFunctions.put("lookup_assignment_by_code", "lookup_assignment_by_code");
-        allowedFunctions.put("list_joinable_teams", "list_joinable_teams");
-        allowedFunctions.put("create_team_and_join", "create_team_and_join");
-        allowedFunctions.put("join_team_by_id", "join_team_by_id");
         allowedFunctions.put("submit_task_with_evidence", "submit_task_with_evidence");
         allowedFunctions.put("import_assignment_roster", "import_assignment_roster");
         allowedFunctions.put("generate_team_task_distribution", "generate_team_task_distribution");

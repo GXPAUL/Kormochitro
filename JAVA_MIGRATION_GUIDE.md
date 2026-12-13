@@ -23,7 +23,10 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | PATCH /api/notifications/{notificationId}/read | Marks one notification as read |
 | PATCH /api/notifications/read-all | Marks the signed-in user's unread notifications as read |
 | POST /api/assignments | Validates and creates a teacher assignment with a Java-generated join code |
+| POST /api/assignments/lookup | Looks up an assignment and its joinable teams through Java |
 | POST /api/assignments/{assignmentId}/roster | Parses and validates a CSV roster in Java, then calls the existing secure roster-import database function |
+| POST /api/assignments/{assignmentId}/teams | Validates and creates a student team through Java |
+| POST /api/teams/{teamId}/join | Joins an existing team through Java |
 | POST /api/teams/{teamId}/tasks/flexible | Validates and creates a flexible team task through Java |
 | POST /api/teams/{teamId}/tasks | Validates and adds an extra assigned task through Java |
 | POST /api/teams/{teamId}/tasks/parts | Validates and adds task parts through Java |
@@ -105,7 +108,7 @@ The database HTTP client uses Spring's `JdkClientHttpRequestFactory` with Java's
 
 ## Important current limitation
 
-This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Workspace reads, assignment creation, task creation, team operations, assignment lookup, task distribution, evidence submission metadata, peer review, teacher decisions, handovers, progress updates, roster import, skill updates and notification read updates can run through Java when the API URL is configured. The database continues enforcing its existing transactional rules and row-level security. Flexible task creation, extra tasks, task parts, task-plan creation and rebalancing, task release and reassignment, peer reviews, teacher decisions, progress entries and handover requests now have dedicated Java endpoints and Java input validation; their existing database functions still enforce ownership, team membership, task state and atomic writes. Supabase's browser SDK still handles sign-in/session storage and student registration; private file uploads and cleanup still use Supabase Storage from the browser.
+This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Workspace reads, assignment creation, task creation, team operations, assignment lookup, task distribution, evidence submission metadata, peer review, teacher decisions, handovers, progress updates, roster import, skill updates and notification read updates can run through Java when the API URL is configured. The database continues enforcing its existing transactional rules and row-level security. Assignment lookup, team creation and joining, flexible task creation, extra tasks, task parts, task-plan creation and rebalancing, task release and reassignment, peer reviews, teacher decisions, progress entries and handover requests now have dedicated Java endpoints and Java input validation; their existing database functions still enforce ownership, team membership, task state and atomic writes. Supabase's browser SDK still handles sign-in/session storage and student registration; private file uploads and cleanup still use Supabase Storage from the browser.
 
 Next migration work:
 
