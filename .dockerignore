@@ -1,0 +1,9 @@
+.git
+.github
+node_modules
+dist
+package
+backend/target
+.env
+.env.*
+!.env.example
