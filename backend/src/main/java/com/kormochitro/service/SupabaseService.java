@@ -12,6 +12,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
+import java.util.List;
 
 @Service
 public class SupabaseService {
@@ -43,6 +44,42 @@ public class SupabaseService {
             throw new ApiException(401, "Your session is invalid or expired. Please sign in again.");
         } catch (Exception error) {
             throw new ApiException(502, "Could not contact the authentication service.");
+        }
+    }
+
+    public Map<String, Object> insertAssignment(String token, Map<String, Object> assignment) {
+        checkSettings();
+
+        HttpHeaders headers = createHeaders(token);
+        headers.set("Prefer", "return=representation");
+
+        try {
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(assignment, headers);
+
+            List<Map<String, Object>> rows = restTemplate.exchange(
+                    supabaseUrl + "/rest/v1/assignments?select=*",
+                    HttpMethod.POST,
+                    request,
+                    new ParameterizedTypeReference<List<Map<String, Object>>>() {}
+            ).getBody();
+
+            if (rows == null || rows.isEmpty()) {
+                throw new ApiException(502, "The assignment was not returned after saving.");
+            }
+
+            return rows.get(0);
+        } catch (HttpStatusCodeException error) {
+            int status = error.getStatusCode().value();
+
+            if (status == 401 || status == 403) {
+                throw new ApiException(status, "You are not allowed to create this assignment.");
+            }
+
+            if (status == 400) {
+                throw new ApiException(400, "The assignment details were rejected. Check the title, dates and team size.");
+            }
+
+            throw new ApiException(502, "The assignment could not be saved.");
         }
     }
 
