@@ -1,10 +1,21 @@
-# Kormochitro Core Specification v4
+# Kormochitro Core Specification v5
 
-**Release:** v0.7.0 — Fixed parent-task distribution
+**Release:** v0.8.1 — Presentation and Lab project assignment types
 
 ## Product purpose
 
 Kormochitro helps student teams organise course assignments, distribute predefined work bundles, submit evidence, review one another's work and give teachers a clear view of progress.
+
+## Teacher assignment types
+
+The teacher creates an assignment using exactly one of two types:
+
+- **Presentation** — for presentation-based coursework, including slide, recorded-video and handmade-poster presentations.
+- **Lab project** — for practical or implementation-based laboratory projects, including software and physical/electronic prototypes.
+
+The old Poster, Software project, Lab report and General choices are removed from new assignment creation. Existing assignment records remain readable and are mapped to the closest new display type for backward compatibility.
+
+New assignments support team sizes of exactly 3, 4 or 5. The fixed distribution template is selected automatically from the final team member count: 3 → A, 4 → B, 5 → C.
 
 ## Core workflow
 
