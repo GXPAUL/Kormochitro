@@ -82,7 +82,7 @@ class TeamServiceTest {
                 .thenReturn(List.of(team));
 
         Map<String, Object> input = new HashMap<>();
-        input.put("joinCode", " KRM-ABCD ");
+        input.put("joinCode", " krm-abcd ");
 
         Map<String, Object> result = service.lookupAssignment("token", input);
 
@@ -98,5 +98,30 @@ class TeamServiceTest {
 
         assertThrows(ApiException.class, () -> service.lookupAssignment("token", input));
         verifyNoInteractions(supabaseService);
+    }
+
+    @Test
+    void rejectsInvalidAssignmentIdBeforeListingTeams() {
+        TeamService service = new TeamService(supabaseService);
+        when(supabaseService.callRpc(eq("token"), eq("lookup_assignment_by_code"), eq(Map.of("p_join_code", "KRM-ABCD"))))
+                .thenReturn(List.of(Map.of("id", "not-a-uuid")));
+
+        Map<String, Object> input = Map.of("joinCode", "KRM-ABCD");
+
+        assertThrows(ApiException.class, () -> service.lookupAssignment("token", input));
+        verify(supabaseService).callRpc(eq("token"), eq("lookup_assignment_by_code"), eq(Map.of("p_join_code", "KRM-ABCD")));
+    }
+
+    @Test
+    void rejectsInvalidTeamLookupResponse() {
+        TeamService service = new TeamService(supabaseService);
+        String assignmentId = UUID.randomUUID().toString();
+        when(supabaseService.callRpc(eq("token"), eq("lookup_assignment_by_code"), eq(Map.of("p_join_code", "KRM-ABCD"))))
+                .thenReturn(List.of(Map.of("id", assignmentId)));
+        when(supabaseService.callRpc(eq("token"), eq("list_joinable_teams"), eq(Map.of("p_assignment_id", assignmentId))))
+                .thenReturn("unexpected");
+
+        assertThrows(ApiException.class,
+                () -> service.lookupAssignment("token", Map.of("joinCode", "KRM-ABCD")));
     }
 }
