@@ -49,9 +49,19 @@ public class TaskDistributionController {
 
         List<String> memberIds = new ArrayList<>();
 
+        if (members != null) {
+            for (Map<String, Object> member : members) {
+                memberIds.add(String.valueOf(member.get("user_id")));
+            }
+        }
+
+        /* Keep the member list empty when the team has no visible members.
+           The Java planner will reject an unsupported team size. */
+        /*
         for (Map<String, Object> member : members) {
             memberIds.add(String.valueOf(member.get("user_id")));
         }
+        */
 
         DistributionPlan plan = taskDistributionService.createPreview(memberIds);
         List<Map<String, Object>> parentAssignments = new ArrayList<>();
