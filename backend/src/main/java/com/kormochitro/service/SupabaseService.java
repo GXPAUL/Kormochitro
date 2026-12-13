@@ -124,6 +124,65 @@ public class SupabaseService {
         }
     }
 
+    public void uploadStorageFile(String token, String storagePath, byte[] file, String mimeType) {
+        checkSettings();
+
+        try {
+            String safePath = UriUtils.encodePath(storagePath, StandardCharsets.UTF_8);
+            HttpHeaders headers = createHeaders(token);
+            headers.setContentType(MediaType.parseMediaType(mimeType));
+            headers.set("x-upsert", "false");
+
+            HttpEntity<byte[]> request = new HttpEntity<>(file, headers);
+
+            restTemplate.exchange(
+                    supabaseUrl + "/storage/v1/object/task-submissions/" + safePath,
+                    HttpMethod.POST,
+                    request,
+                    Object.class
+            );
+        } catch (HttpStatusCodeException error) {
+            int status = error.getStatusCode().value();
+
+            if (status == 401 || status == 403) {
+                throw new ApiException(status, "You are not allowed to upload this file.");
+            }
+
+            throw new ApiException(400, "The file could not be uploaded to private storage.");
+        } catch (ApiException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new ApiException(502, "Could not contact file storage.");
+        }
+    }
+
+    public void removeStorageFile(String token, String storagePath) {
+        checkSettings();
+
+        try {
+            List<String> paths = new java.util.ArrayList<>();
+            paths.add(storagePath);
+
+            Map<String, Object> body = new HashMap<>();
+            body.put("prefixes", paths);
+
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, createHeaders(token));
+
+            restTemplate.exchange(
+                    supabaseUrl + "/storage/v1/object/task-submissions",
+                    HttpMethod.DELETE,
+                    request,
+                    Object.class
+            );
+        } catch (HttpStatusCodeException error) {
+            throw new ApiException(error.getStatusCode().value(), "The stored file could not be removed.");
+        } catch (ApiException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new ApiException(502, "Could not contact file storage.");
+        }
+    }
+
     public String createSignedUrl(String token, String storagePath) {
         checkSettings();
 
