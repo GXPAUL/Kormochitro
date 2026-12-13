@@ -1,4 +1,14 @@
 export const TASK_TYPES = ["CODE", "DESIGN", "DOCUMENT", "CALCULATION", "PRESENTATION", "OTHER"];
+export const ASSIGNMENT_TYPE_LABELS = {
+  PRESENTATION: "Presentation",
+  LAB_PROJECT: "Lab project"
+};
+
+export function assignmentTypeFor(assignment = {}) {
+  if (["PRESENTATION", "LAB_PROJECT"].includes(assignment.assignmentType)) return assignment.assignmentType;
+  return ["SOFTWARE", "LAB_REPORT"].includes(assignment.templateKey) ? "LAB_PROJECT" : "PRESENTATION";
+}
+
 export const TEMPLATE_LABELS = {
   POSTER: "Poster",
   SOFTWARE: "Software project",
