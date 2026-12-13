@@ -37,12 +37,7 @@ public class WorkspaceAnalyticsService {
         List<Map<String, Object>> users = readMaps(workspace.get("users"));
         List<Map<String, Object>> reviews = readMaps(workspace.get("reviews"));
         List<Map<String, Object>> audit = readMaps(workspace.get("audit"));
-
-        Map<String, Map<String, Object>> userById = new HashMap<>();
-
-        for (Map<String, Object> user : users) {
-            userById.put(text(user.get("id")), user);
-        }
+        List<Map<String, Object>> progress = readMaps(workspace.get("progress"));
 
         Map<String, Integer> teamCompletion = new HashMap<>();
         Map<String, List<Map<String, Object>>> memberTaskLoads = new HashMap<>();
@@ -154,6 +149,107 @@ public class WorkspaceAnalyticsService {
         result.put("reviewQueueTaskIds", reviewQueueTaskIds);
         result.put("attentionItems", attentionItems);
         result.put("reportRows", reportRows);
+        result.put("studentPortfolio", buildStudentPortfolio(userId, projects, tasks, progress));
+        return result;
+    }
+
+    private Map<String, Object> buildStudentPortfolio(
+            String userId,
+            List<Map<String, Object>> projects,
+            List<Map<String, Object>> tasks,
+            List<Map<String, Object>> progress) {
+        List<Map<String, Object>> userTasks = new ArrayList<>();
+        List<Map<String, Object>> completedTasks = new ArrayList<>();
+        Set<String> assignmentIds = new HashSet<>();
+        Map<String, Map<String, Object>> projectById = new HashMap<>();
+
+        for (Map<String, Object> project : projects) {
+            projectById.put(text(project.get("id")), project);
+        }
+
+        for (Map<String, Object> task : tasks) {
+            if (!userId.equals(text(task.get("assigneeId")))) {
+                continue;
+            }
+
+            userTasks.add(task);
+            if ("COMPLETED".equals(task.get("status"))) {
+                completedTasks.add(task);
+            }
+
+            Map<String, Object> project = projectById.get(text(task.get("projectId")));
+            if (project != null) {
+                assignmentIds.add(text(project.get("assignmentId")));
+            }
+        }
+
+        double hours = 0;
+        for (Map<String, Object> entry : progress) {
+            if (userId.equals(text(entry.get("memberId"))) && entry.get("hours") instanceof Number) {
+                hours += ((Number) entry.get("hours")).doubleValue();
+            }
+        }
+
+        String[] taskTypes = {
+                "CODE", "DESIGN", "DOCUMENT", "CALCULATION", "PRESENTATION", "OTHER"
+        };
+        List<Map<String, Object>> skillRows = new ArrayList<>();
+
+        for (String taskType : taskTypes) {
+            boolean declared = false;
+
+            for (Map<String, Object> project : projects) {
+                Map<String, Object> skills = readMap(project.get("skills"));
+                if (readStrings(skills.get(userId)).contains(taskType)) {
+                    declared = true;
+                    break;
+                }
+            }
+
+            int submitted = 0;
+            int verified = 0;
+            int firstTime = 0;
+
+            for (Map<String, Object> task : userTasks) {
+                if (taskType.equals(text(task.get("taskType")))
+                        && number(task.get("reviewRound")) > 0) {
+                    submitted++;
+
+                    if ("COMPLETED".equals(task.get("status"))) {
+                        verified++;
+                        if (number(task.get("reviewRound")) == 1) {
+                            firstTime++;
+                        }
+                    }
+                }
+            }
+
+            Map<String, Object> skill = new HashMap<>();
+            skill.put("type", taskType);
+            skill.put("declared", declared);
+            skill.put("verified", verified);
+            skill.put("contradicted", submitted >= 2 && firstTime * 2 < submitted);
+            skill.put("submitted", submitted);
+            skill.put("firstTime", firstTime);
+            skillRows.add(skill);
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("tasks", userTasks);
+        result.put("completed", completedTasks);
+        result.put("hours", hours);
+        result.put("skillRows", skillRows);
+        result.put("assignmentCount", assignmentIds.size());
+        return result;
+    }
+
+    private Map<String, Object> readMap(Object value) {
+        Map<String, Object> result = new HashMap<>();
+        if (value instanceof Map<?, ?>) {
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+                result.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
         return result;
     }
 
