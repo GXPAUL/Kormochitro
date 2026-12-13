@@ -2,6 +2,7 @@ package com.kormochitro.controller;
 
 import com.kormochitro.service.SupabaseService;
 import com.kormochitro.service.TaskActionService;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
