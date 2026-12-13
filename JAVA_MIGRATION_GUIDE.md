@@ -20,7 +20,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | GET /api/health | Checks that the Java server is running |
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
-| GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function |
+| GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |\n| POST /api/rpc/{functionName} | Runs one of the explicitly allowed, authenticated database operations |
 
 The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.\n\nThe frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
@@ -68,7 +68,7 @@ We are intentionally using basic Java syntax. There is no Lombok, Java record, S
 
 ## Important current limitation
 
-This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. All other operations still use the existing Supabase adapter.
+This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Task creation, team operations, assignment lookup, task distribution, evidence submission, peer review, teacher decisions, handovers, progress updates and roster import can also run through the Java RPC gateway. The database remains responsible for its existing transactional rules and row-level security. Workspace loading, account sign-in, file uploads and a few direct table updates still use the existing Supabase client.
 
 Next migration work:
 
