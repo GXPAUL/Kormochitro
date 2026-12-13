@@ -1,4 +1,5 @@
 import { supabase } from "./supabase-client.js";
+import { assignmentTypeFor } from "./data.js";
 
 function unwrap(result) {
   if (result.error) throw new Error(result.error.message || "Supabase request failed.");
@@ -23,6 +24,7 @@ function mapAssignment(row) {
     courseName: row.course_name || "",
     description: row.description || "",
     templateKey: row.template_key,
+    assignmentType: assignmentTypeFor({ assignmentType: row.assignment_type, templateKey: row.template_key }),
     startDate: row.start_date,
     deadline: row.deadline,
     maxTeamSize: row.max_team_size,
@@ -226,6 +228,9 @@ export async function getExistingSession() {
 }
 
 export async function createCloudAssignment(user, input) {
+  const maxTeamSize = Number(input.maxTeamSize);
+  if (![3, 4, 5].includes(maxTeamSize)) throw new Error("Team size must be 3, 4 or 5 students.");
+  const assignmentType = assignmentTypeFor(input);
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let tail = "";
   const bytes = crypto.getRandomValues(new Uint8Array(4));
@@ -235,10 +240,11 @@ export async function createCloudAssignment(user, input) {
     title: String(input.title).trim(),
     course_name: String(input.courseName || "").trim(),
     description: String(input.description || "").trim(),
-    template_key: input.templateKey,
+    template_key: "GENERAL",
+    assignment_type: assignmentType,
     start_date: input.startDate,
     deadline: input.deadline,
-    max_team_size: Number(input.maxTeamSize),
+    max_team_size: maxTeamSize,
     join_code: `KRM-${tail}`
   };
   const result = await supabase.from("assignments").insert(payload).select("*").single();
