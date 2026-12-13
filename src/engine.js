@@ -289,13 +289,21 @@ export function portfolioForUser(s, userId) {
   }
   const userTasks = s.tasks.filter(t => t.assigneeId === userId);
   const completed = userTasks.filter(t => t.status === "COMPLETED");
+  const openTasks = userTasks.filter(t => t.status !== "COMPLETED");
+  const attentionTasks = openTasks.filter(t => t.deadline <= addDays(todayISO(), 2)).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const firstTimeCount = completed.filter(t => t.reviewRound === 1).length;
+  const firstTimePercent = completed.length ? Math.round(firstTimeCount / completed.length * 100) : 0;
   const hours = hoursForUser(s, userId);
   const skillRows = ["CODE", "DESIGN", "DOCUMENT", "CALCULATION", "PRESENTATION", "OTHER"].map(type => {
     const declared = getUserProjects(s, userId).some(p => (p.skills?.[userId] || []).includes(type));
     const record = skillRecord(s, userId, type);
     return { type, declared, verified: record.completed, contradicted: record.contradicted, submitted: record.submitted, firstTime: record.firstTime };
   });
-  return { tasks: userTasks, completed, hours, skillRows, assignmentCount: new Set(userTasks.map(t => projectForTask(s, t)?.assignmentId).filter(Boolean)).size };
+  return {
+    tasks: userTasks, openTasks, attentionTasks, completed, firstTimePercent,
+    hours, skillRows,
+    assignmentCount: new Set(userTasks.map(t => projectForTask(s, t)?.assignmentId).filter(Boolean)).size
+  };
 }
 
 
