@@ -284,6 +284,9 @@ export function attentionItems(s, teacherId) {
 }
 
 export function portfolioForUser(s, userId) {
+  if (userId === s.sessionUserId && s.javaAnalytics?.studentPortfolio) {
+    return s.javaAnalytics.studentPortfolio;
+  }
   const userTasks = s.tasks.filter(t => t.assigneeId === userId);
   const completed = userTasks.filter(t => t.status === "COMPLETED");
   const hours = hoursForUser(s, userId);
