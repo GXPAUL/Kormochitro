@@ -89,6 +89,7 @@ public class SupabaseService {
 
     public List<Map<String, Object>> selectRows(String token, String table, String query) {
         checkTable(table);
+        checkSettings();
 
         try {
             HttpEntity<Void> request = new HttpEntity<>(createHeaders(token));
@@ -108,6 +109,7 @@ public class SupabaseService {
 
     public void updateRows(String token, String table, String query, Map<String, Object> values) {
         checkTable(table);
+        checkSettings();
 
         try {
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(values, createHeaders(token));
