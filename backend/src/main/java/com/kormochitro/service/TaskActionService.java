@@ -210,6 +210,79 @@ public class TaskActionService {
         return supabaseService.callRpc(token, "add_team_task_parts", parameters);
     }
 
+    public Object submitTask(String token, UUID taskId, Map<String, Object> input) {
+        String storagePath = text(input.get("storagePath")).trim();
+        String fileName = text(input.get("fileName")).trim();
+        String mimeType = text(input.get("mimeType")).trim();
+        String externalUrl = text(input.get("externalUrl")).trim();
+        String note = text(input.get("note")).trim();
+
+        if (storagePath.isEmpty() && externalUrl.isEmpty()) {
+            throw new ApiException(400, "Upload a file or add a web link before submitting.");
+        }
+
+        if (externalUrl.length() > 2048) {
+            throw new ApiException(400, "The web link is too long.");
+        }
+
+        if (!externalUrl.isEmpty()) {
+            try {
+                java.net.URI uri = new java.net.URI(externalUrl);
+
+                if ((! "http".equalsIgnoreCase(uri.getScheme())
+                        && ! "https".equalsIgnoreCase(uri.getScheme()))
+                        || uri.getHost() == null
+                        || externalUrl.matches(".*\\\\s+.*")) {
+                    throw new ApiException(400, "Enter a valid web link beginning with http:// or https://.");
+                }
+            } catch (java.net.URISyntaxException error) {
+                throw new ApiException(400, "Enter a valid web link beginning with http:// or https://.");
+            }
+        }
+
+        if (note.length() > 2000) {
+            throw new ApiException(400, "Submission note must be 2,000 characters or fewer.");
+        }
+
+        if (!storagePath.isEmpty()) {
+            String[] pathParts = storagePath.split("/");
+
+            if (pathParts.length != 5 || !pathParts[2].equals(taskId.toString())
+                    || storagePath.contains("..") || fileName.isEmpty()
+                    || fileName.length() > 160 || !isSubmissionMimeType(mimeType)) {
+                throw new ApiException(400, "The uploaded file details are invalid.");
+            }
+
+            String userId = supabaseService.getAuthenticatedUserId(token);
+
+            if (!pathParts[3].equals(userId)) {
+                throw new ApiException(403, "The uploaded file does not belong to your account.");
+            }
+        } else if (!fileName.isEmpty() || !mimeType.isEmpty()) {
+            throw new ApiException(400, "File details were provided without a stored file.");
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_task_id", taskId.toString());
+        parameters.put("p_storage_path", storagePath.isEmpty() ? null : storagePath);
+        parameters.put("p_file_name", fileName.isEmpty() ? null : fileName);
+        parameters.put("p_mime_type", mimeType.isEmpty() ? null : mimeType);
+        parameters.put("p_external_url", externalUrl.isEmpty() ? null : externalUrl);
+        parameters.put("p_note", note);
+
+        return supabaseService.callRpc(token, "submit_task_with_evidence", parameters);
+    }
+
+    private boolean isSubmissionMimeType(String mimeType) {
+        return mimeType.equals("application/pdf")
+                || mimeType.equals("application/msword")
+                || mimeType.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                || mimeType.equals("application/vnd.ms-powerpoint")
+                || mimeType.equals("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+                || mimeType.equals("application/vnd.oasis.opendocument.text")
+                || mimeType.equals("application/vnd.oasis.opendocument.presentation");
+    }
+
     public Object castReviewVote(String token, UUID taskId, Map<String, Object> input) {
         String decision = text(input.get("decision")).trim().toUpperCase(Locale.ROOT);
         String comment = text(input.get("comment")).trim();

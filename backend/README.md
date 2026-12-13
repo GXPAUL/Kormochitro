@@ -36,3 +36,8 @@ Extra tasks, task parts, task release, task reassignment, peer-review votes and 
 ## Team operations
 
 Assignment-code lookup, team creation and team joining now use `TeamService`. It checks incoming text and prepares the database requests. Supabase still validates student roles, the assignment code, duplicate team membership and team capacity, and saves the team and membership together.
+
+
+## Evidence submission
+
+The frontend uploads supported files through the Java storage endpoint, then sends evidence details to `POST /api/tasks/{taskId}/submission`. Java checks the link, note, file name, MIME type and that the storage path belongs to the signed-in user. The database function still verifies the actual task owner, task status and the private storage object's ownership before saving the submission and starting peer review.

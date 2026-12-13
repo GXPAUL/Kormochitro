@@ -22,7 +22,6 @@ public class DatabaseController {
     public DatabaseController(SupabaseService supabaseService) {
         this.supabaseService = supabaseService;
 
-        allowedFunctions.put("submit_task_with_evidence", "submit_task_with_evidence");
         allowedFunctions.put("import_assignment_roster", "import_assignment_roster");
         allowedFunctions.put("generate_team_task_distribution", "generate_team_task_distribution");
     }

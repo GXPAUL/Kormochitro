@@ -86,6 +86,39 @@ class TaskActionServiceTest {
     }
 
     @Test
+    void rejectsSubmissionWithoutFileOrLink() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        Map<String, Object> input = new HashMap<>();
+
+        assertThrows(ApiException.class,
+                () -> service.submitTask("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
+    void rejectsUnsupportedSubmissionLinkProtocol() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        Map<String, Object> input = new HashMap<>();
+        input.put("externalUrl", "ftp://files.example.com/work");
+
+        assertThrows(ApiException.class,
+                () -> service.submitTask("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
+    void rejectsSubmissionNoteOverLimit() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        Map<String, Object> input = new HashMap<>();
+        input.put("externalUrl", "https://example.com/work");
+        input.put("note", "x".repeat(2001));
+
+        assertThrows(ApiException.class,
+                () -> service.submitTask("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
     void rejectsReviewChangeRequestWithoutComment() {
         TaskActionService service = new TaskActionService(supabaseService);
         Map<String, Object> input = new HashMap<>();

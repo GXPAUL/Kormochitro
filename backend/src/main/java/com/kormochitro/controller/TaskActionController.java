@@ -61,6 +61,15 @@ public class TaskActionController {
         return taskActionService.addTaskParts(token, teamId, input);
     }
 
+    @PostMapping("/tasks/{taskId}/submission")
+    public Object submitTask(
+            @PathVariable UUID taskId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.submitTask(token, taskId, input);
+    }
+
     @PostMapping("/tasks/{taskId}/review")
     public Object castReviewVote(
             @PathVariable UUID taskId,

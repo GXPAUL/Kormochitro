@@ -708,7 +708,13 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
     };
 
     if (JAVA_API_URL) {
-      return await callJavaRpc("submit_task_with_evidence", parameters);
+      return await callJavaApi("/api/tasks/" + encodeURIComponent(task.id) + "/submission", "POST", {
+        storagePath,
+        fileName,
+        mimeType,
+        externalUrl: link || null,
+        note: submissionNote
+      });
     }
 
     return unwrap(await supabase.rpc("submit_task_with_evidence", parameters));
