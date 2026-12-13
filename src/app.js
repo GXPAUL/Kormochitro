@@ -185,7 +185,8 @@ function renderAuth(s) {
 
 function renderStartupBanner(s, user) {
   if (user.role !== "STUDENT") return "";
-  const my = ownTasks(s, user).filter(t => t.status !== "COMPLETED" && (t.deadline < todayISO() || t.deadline <= addDays(todayISO(), 2)));
+  const portfolio = portfolioForUser(s, user.id);
+  const my = portfolio.attentionTasks || ownTasks(s, user).filter(t => t.status !== "COMPLETED" && (t.deadline < todayISO() || t.deadline <= addDays(todayISO(), 2)));
   if (!my.length) return "";
   return `<div class="startup-alert"><div class="alert-symbol">!</div><div><b>You have ${my.length} task${my.length === 1 ? "" : "s"} that need attention</b><p>${my.slice(0, 3).map(t => `${esc(t.title)} · ${t.deadline < todayISO() ? "overdue" : `due ${fmtDate(t.deadline)}`}`).join("  /  ")}</p></div><button data-action="navigate" data-page="My Work" class="alert-link">View my work →</button></div>`;
 }
@@ -390,7 +391,11 @@ function renderTeacherStudents(s, user) {
   const selectedProjects = projects.filter(project => project.memberIds.includes(selected.id));
   const tasks = s.tasks.filter(task => task.assigneeId === selected.id && selectedProjects.some(project => project.id === task.projectId));
   const completed = tasks.filter(task => task.status === "COMPLETED");
-  const firstTime = completed.length ? Math.round(completed.filter(task => task.reviewRound === 1).length / completed.length * 100) : 0;
+  const javaReportRow = s.javaAnalytics?.reportRows?.[current.id]?.find(row => row.studentId === selected.loginId);
+  const assignedCount = javaReportRow?.assigned ?? tasks.length;
+  const completedCount = javaReportRow?.completed ?? completed.length;
+  const firstTime = javaReportRow?.firstTimePercent
+    ?? (completed.length ? Math.round(completed.filter(task => task.reviewRound === 1).length / completed.length * 100) : 0);
   const studentSelect = '<select class="compact-select" data-change="student-select">' + students.map(student => '<option value="' + student.id + '" ' + (student.id === selected.id ? "selected" : "") + '>' + esc(student.name) + ' · ' + esc(student.loginId) + '</option>').join("") + '</select>';
   const taskRows = tasks.slice().sort((x, y) => y.deadline.localeCompare(x.deadline)).map(task => '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(task.taskType) + '</small></td><td>' + esc(projectForTask(s, task)?.name || "Team") + '</td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td></tr>').join("");
   const portfolioButton = isCloudMode()
@@ -398,8 +403,8 @@ function renderTeacherStudents(s, user) {
     : '';
   return pageHeading("TEACHER WORKSPACE", "Student records", "A clear record of tasks assigned and accepted in this class.", assignmentSelect) +
     '<section class="panel student-record-filters"><div><label>Student</label>' + studentSelect + '</div><div class="record-scope-note"><span class="eyebrow">RECORD SCOPE</span><p>Only teams and assignments you teach are included.</p></div><div class="student-portfolio-action">' + portfolioButton + '</div></section>' +
-    '<section class="portfolio-hero teacher-student-hero"><div><span class="eyebrow">STUDENT WORK RECORD</span><h2>' + esc(selected.name) + '</h2><p>' + esc(selected.loginId) + ' · ' + esc(selected.email || "No email") + '</p></div><div class="portfolio-score"><b>' + completed.length + '</b><span>accepted tasks</span></div></section>' +
-    '<div class="portfolio-stats"><div><span>ASSIGNED TASKS</span><b>' + tasks.length + '</b></div><div><span>ACCEPTED TASKS</span><b>' + completed.length + '</b></div><div><span>OPEN TASKS</span><b>' + (tasks.length - completed.length) + '</b></div><div><span>FIRST-TIME ACCEPTED</span><b>' + firstTime + '%</b></div></div>' +
+    '<section class="portfolio-hero teacher-student-hero"><div><span class="eyebrow">STUDENT WORK RECORD</span><h2>' + esc(selected.name) + '</h2><p>' + esc(selected.loginId) + ' · ' + esc(selected.email || "No email") + '</p></div><div class="portfolio-score"><b>' + completedCount + '</b><span>accepted tasks</span></div></section>' +
+    '<div class="portfolio-stats"><div><span>ASSIGNED TASKS</span><b>' + assignedCount + '</b></div><div><span>ACCEPTED TASKS</span><b>' + completedCount + '</b></div><div><span>OPEN TASKS</span><b>' + (assignedCount - completedCount) + '</b></div><div><span>FIRST-TIME ACCEPTED</span><b>' + firstTime + '%</b></div></div>' +
     '<section class="panel"><div class="section-heading"><div><h2>Assigned work</h2><p>Each task has evidence and review history where submitted.</p></div></div>' + (taskRows ? '<div class="table-wrap"><table class="data-table"><thead><tr><th>Task</th><th>Team</th><th>Deadline</th><th>Status</th></tr></thead><tbody>' + taskRows + '</tbody></table></div>' : empty("No assigned work yet", "Tasks appear when a team lead distributes work.")) + '</section>';
 }
 
@@ -440,7 +445,8 @@ function renderReports(s, user) {
 }
 
 function renderMyWork(s, user) {
-  const tasks = ownTasks(s, user).filter(task => task.status !== "COMPLETED").sort((x, y) => x.deadline.localeCompare(y.deadline));
+  const portfolio = portfolioForUser(s, user.id);
+  const tasks = portfolio.openTasks || ownTasks(s, user).filter(task => task.status !== "COMPLETED");
   const review = reviewQueue(s, user);
   const projects = userProjects(s, user);
   const active = tasks.length ? '<div class="work-list">' + tasks.map(task => workRow(s, task, "mine")).join("") + '</div>' : empty("Your task list is clear", "When your team distributes work, your assigned tasks will show up here.");
@@ -453,7 +459,7 @@ function renderMyWork(s, user) {
     return '<section class="panel project-progress"><div class="panel-title-row"><div><h3>' + esc(project.name) + '</h3><p>' + esc(project.topic) + '</p></div><b>' + percent + '%</b></div><div class="progress-track"><span style="width:' + percent + '%"></span></div><small>' + done + ' of ' + assigned + ' assigned tasks accepted</small></section>';
   }).join("");
   return pageHeading("STUDENT WORKSPACE", "Good " + greeting() + ", " + user.name.split(" ")[0], "Your tasks, team progress and reviews — all in one place.", '<span class="soft-stat">' + tasks.length + ' open tasks</span>') +
-    '<div class="mywork-stats"><div><span>MY OPEN TASKS</span><b>' + tasks.length + '</b><small>Across your teams</small></div><div><span>REVIEW NEEDED</span><b>' + review.length + '</b><small>Waiting for your vote</small></div><div><span>ACCEPTED WORK</span><b>' + ownTasks(s, user).filter(task => task.status === "COMPLETED").length + '</b><small>Across your teams</small></div></div>' +
+    '<div class="mywork-stats"><div><span>MY OPEN TASKS</span><b>' + tasks.length + '</b><small>Across your teams</small></div><div><span>REVIEW NEEDED</span><b>' + review.length + '</b><small>Waiting for your vote</small></div><div><span>ACCEPTED WORK</span><b>' + portfolio.completed.length + '</b><small>Across your teams</small></div></div>' +
     (progress ? '<div class="section-heading"><div><h2>My progress</h2><p>Completion is based on accepted tasks.</p></div></div>' + progress : '') +
     '<div class="section-heading"><div><h2>Do now</h2><p>Your assigned tasks, ordered by deadline.</p></div><button class="text-btn" data-action="navigate" data-page="Tasks">All team tasks →</button></div>' + active +
     '<div class="section-heading second-section"><div><h2>Review needed</h2><p>Give useful feedback. You can never review your own work.</p></div><button class="text-btn" data-action="navigate" data-page="Reviews">Open reviews →</button></div>' + pendingReview;
@@ -514,7 +520,13 @@ function renderStudentTeamDetail(s, project, user) {
   );
   const requestForTask = taskId => openRequests.find(request => request.taskId === taskId);
   const taskTypeLabels = { CODE: "Coding", DESIGN: "Design", DOCUMENT: "Writing / research", CALCULATION: "Calculation", PRESENTATION: "Presentation", OTHER: "General" };
-  const statusCounts = [
+  const javaStatus = s.javaAnalytics?.teamStatusCounts?.[project.id];
+  const statusCounts = javaStatus ? [
+    ["Accepted", javaStatus.completed, "accepted"],
+    ["In progress", javaStatus.inProgress, "in-progress"],
+    ["In review", javaStatus.inReview, "in-review"],
+    ["Not started", javaStatus.pending, "pending"]
+  ] : [
     ["Accepted", tasks.filter(t => t.status === "COMPLETED").length, "accepted"],
     ["In progress", tasks.filter(t => t.status === "IN_PROGRESS").length, "in-progress"],
     ["In review", tasks.filter(t => t.status === "IN_REVIEW").length, "in-review"],
@@ -599,7 +611,7 @@ function renderReviewCard(s, task, user) {
 
 function renderPortfolio(s, user) {
   const data = portfolioForUser(s, user.id);
-  const firstTime = data.completed.length ? Math.round(data.completed.filter(task => task.reviewRound === 1).length / data.completed.length * 100) : 0;
+  const firstTime = data.firstTimePercent ?? (data.completed.length ? Math.round(data.completed.filter(task => task.reviewRound === 1).length / data.completed.length * 100) : 0);
   const rows = data.tasks.slice().sort((x, y) => y.deadline.localeCompare(x.deadline)).map(task => '<tr><td><b>' + esc(task.title) + '</b><small>' + esc(projectForTask(s, task)?.name || "Team") + ' · ' + esc(task.taskType) + '</small></td><td>' + fmtDate(task.deadline) + '</td><td>' + badge(statusLabel(task.status), statusClass(task.status).replace("status-", "")) + '</td></tr>').join("");
   return pageHeading("STUDENT WORKSPACE", "My portfolio", "A simple record of the work assigned to you and accepted by your teams.") +
     '<div class="portfolio-hero"><div><span class="eyebrow">YOUR TEAMWORK RECORD</span><h2>' + esc(user.name) + '</h2><p>' + esc(user.loginId) + ' · ' + esc(user.email || "No email") + '</p></div><div class="portfolio-score"><b>' + data.completed.length + '</b><span>accepted tasks</span></div></div>' +
