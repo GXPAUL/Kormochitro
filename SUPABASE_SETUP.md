@@ -29,7 +29,7 @@ Never paste the secret key into chat or commit it to Git. The browser app only u
 
 The repository contains ordered SQL migrations under `supabase/migrations/`. On an existing project, inspect the Supabase migration history and apply only missing migrations in filename order. Do not rerun earlier migrations blindly on a populated database.
 
-**Important for the Java task-distribution endpoint:** confirm that `20261213060000_java_generated_task_distribution.sql` has been applied. It creates the checked database function that validates the Java-generated allocation and saves its parent tasks, child tasks and audit record in one transaction. This migration is committed in the branch; its presence in Git does not mean it has been applied to the remote Supabase project.
+**Java task-distribution migration:** `20261213142441_java_generated_task_distribution.sql` has been applied to the configured Supabase project and verified in its migration history as version `20261213142441`. It creates the checked database function that validates the Java-generated allocation and saves parent tasks, child tasks and the audit record in one transaction. Do not apply it again to this project. A different Supabase project must apply it once.
 
 Also confirm that the project has the portfolio sample table, roster import function, private `task-submissions` bucket and policies, join-code verification functions, and the current fixed-distribution schema required by the UI. The relevant migration files are:
 
@@ -45,7 +45,7 @@ Also confirm that the project has the portfolio sample table, roster import func
 - `20261212230000_lock_distribution_membership_identity.sql`
 - `20261213030000_teacher_assignment_types.sql`
 - `20261213043736_student_portfolio_report.sql`
-- `20261213060000_java_generated_task_distribution.sql`
+- `20261213142441_java_generated_task_distribution.sql`
 
 Migration requirements depend on the existing project's migration history. If the original connected MVP migration is already installed, do not recreate or reset the live database.
 
