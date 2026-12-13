@@ -132,7 +132,28 @@ It corrects Storage RLS expressions to reference `storage.objects.name` explicit
 
 The web file input no longer filters the phone's native file browser by extension. The app validates supported file extensions after selection and does not reject Android/iOS file providers that report a generic MIME type. In the connected workspace the selected file is uploaded to the private bucket. Demo mode can test selection but cannot upload; the header must show `CONNECTED`.
 
-## 12. Current feature boundaries
+
+## 13. Teacher-only graduate portfolio reports
+
+The graduate-style portfolio is available from **Monitor → Student records** after selecting a student. It is teacher-only in this rollout; the database function `public.get_teacher_student_portfolio(uuid)` checks the signed-in profile's `TEACHER` role before returning any report data.
+
+Migration:
+
+`supabase/migrations/20261213043736_student_portfolio_report.sql`
+
+It creates the separate `public.student_portfolio_demo_projects` sample-content table with row-level security that allows teacher reads only. The report RPC combines:
+- Recorded project participation, assignment type and the student's own assigned tasks from the connected workspace.
+- Separately stored sample showcase projects, which never modify the real assignments, teams, tasks, submissions or reviews.
+
+Gopal Halder (Student ID `186`) has two sample showcase entries for previewing the report layout: Battery Health Report & Analysis and Kormochitro — Student Teamwork Workspace. Both are labelled as sample content in the UI and export, and are not verified academic records.
+
+Skill levels are calculated from completed task counts by task type: 1–2 Beginner, 3–5 Developing, 6–9 Proficient and 10+ Advanced. Pending and in-review tasks do not count toward a skill level. These levels are activity indicators, not formal skill assessments.
+
+Teachers can use **Export PDF / Print** and **Export CSV** from the report. PDF export uses the browser print dialog; choose **Save as PDF**.
+
+The migration has already been applied to the configured Supabase project and its report access was verified with both teacher and student-role database tests. Do not rerun it on the current project.
+
+## 14. Current feature boundaries
 
 - CSV roster import supports existing registered Student accounts only; it is not an account-provisioning or password-reset tool.
 - Student records are scoped to assignments and records visible to the signed-in teacher, not university-wide.

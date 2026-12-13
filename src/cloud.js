@@ -495,3 +495,10 @@ export async function importCloudRoster(assignmentId, students) {
 export async function generateCloudTaskDistribution(teamId) {
   return unwrap(await supabase.rpc("generate_team_task_distribution", { p_team_id: teamId }));
 }
+
+export async function loadTeacherStudentPortfolio(studentId) {
+  if (!studentId) throw new Error("Choose a student first.");
+  return unwrap(await supabase.rpc("get_teacher_student_portfolio", {
+    p_student_id: studentId
+  }));
+}

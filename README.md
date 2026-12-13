@@ -1,4 +1,4 @@
-# Kormochitro — v0.8.1
+# Kormochitro — v0.8.2
 
 Kormochitro is a connected student-team workspace for course assignments. It helps teachers set up coursework and monitor teams, while students organise work, submit evidence, review one another's submissions and build a shared record of accepted resources.
 
@@ -108,6 +108,18 @@ The teacher workspace contains:
 - **Monitor → Progress** — compare each team member's accepted tasks with their assigned tasks and inspect submitted evidence.
 - **Reports** — review student-level assignment, acceptance, first-time acceptance, on-time completion, review and attention-flag data, then export a class CSV.
 
+### Teacher-only graduate portfolio report
+
+From **Monitor → Student records**, a teacher can open a student's graduate-style portfolio report. Student accounts do not have a portfolio-report page or access to the report RPC in this release.
+
+The report brings together the student's recorded participation across assignments, including presentation and lab-project entries, the individual tasks assigned to that student, task types, status and completed work. It produces a quick summary and groups completed task activity into six skill areas: Programming & logic, Design & visual communication, Technical documentation, Quantitative analysis, Presentation & communication, and Applied problem-solving.
+
+Skill levels are transparent activity indicators based on completed tasks of that type: **1–2 Beginner, 3–5 Developing, 6–9 Proficient and 10+ Advanced**. Pending or in-review tasks do not raise a level. These are portfolio indicators, not formal examinations or professional certifications.
+
+The report supports **Export PDF / Print** (use the browser's Save as PDF option) and **Export CSV**. Access is enforced in the teacher interface and again by the database RPC, which checks that the signed-in profile has the TEACHER role. The sample showcase table has teacher-only row-level security.
+
+Gopal Halder (Student ID 186) has a populated preview: his recorded project participation is combined with two separately labelled sample showcase projects, Battery Health Report and Kormochitro. Sample projects and sample task completions are visibly marked and are not inserted into the real assignments, teams or tasks tables. The report keeps recorded and sample counts separate so illustrative content is not presented as verified academic history.
+
 ### Shared resources and notifications
 
 - A task's accepted submission appears automatically in the relevant team's **Resources** page. Only the accepted/current review-round evidence is collected as a shared resource.
@@ -147,6 +159,7 @@ This section maps the main functions to their actual responsibilities. It is a s
 | **src/cloud.js** | The connected data adapter. It maps database rows into the app's workspace model, loads shared records, handles Auth, calls checked RPCs and manages Storage submissions. See the exported-function list below. |
 | **src/engine.js** | Domain rules and derived metrics used by the local demo and shared UI calculations: team membership, assignment/task helpers, old flexible planning, workload summaries, review queues, attention flags, portfolios and completion calculations. In connected mode, security-sensitive writes are enforced by Supabase RPCs, not trusted to this browser module. |
 | **src/task-distribution.js** | **getTaskDistributionTemplate(teamSize)** selects Template A/B/C; **createTaskDistributionPlan(memberIds, random)** validates unique members and shuffles complete parent tasks for the local demo. In connected mode the database function performs the authoritative allocation. |
+| **src/student-portfolio.js** | **buildStudentPortfolioSummary(report)** merges recorded and explicitly marked sample projects, calculates project/task totals and derives task-type skill levels. **getPortfolioSkillLevel(count)** applies the visible activity thresholds. |
 | **src/roster.js** | **parseRosterCsv(text)** parses and validates the roster CSV before it is sent to the database. |
 | **src/data.js** | Assignment-type labels and backward-compatibility mapping, task categories, legacy task presets and local demo sample data. **assignmentTypeFor()** maps older assignment records to Presentation or Lab project for display. |
 | **src/store.js** | Separates local demo state from the connected workspace, persists demo data in browser localStorage, tracks the active session user and swaps in the Supabase-loaded workspace. |
@@ -158,6 +171,7 @@ This section maps the main functions to their actual responsibilities. It is a s
 | Function | Responsibility |
 |---|---|
 | **loadCloudWorkspace(authUser)** | Fetches the signed-in user's profile plus authorized profiles, assignments, teams, members, tasks, progress history, submissions, reviews, audit entries, notifications, handover requests and saved task distributions. It builds the shared workspace model. |
+| **loadTeacherStudentPortfolio(studentId)** | Calls the teacher-checked **get_teacher_student_portfolio** RPC to load all recorded project participation plus separately stored sample showcase projects for one student. |
 | **signInWithLoginId(loginId, password)** | Signs in directly with email, or invokes **login-by-id** for a Student ID and saves the returned Supabase session. |
 | **registerStudent({ loginId, name, email, password })** | Creates the Supabase Auth account and includes login ID/name metadata for the database profile trigger. |
 | **signOutCloud() / getExistingSession()** | Ends the Supabase session / reads the current stored session. |
@@ -214,6 +228,7 @@ The database is the authority for connected writes and access control.
 | Legacy teamwork | **create_flexible_team_task()**, **request_task_handover()**, **resolve_task_handover()** | Retain team-lead task creation and the request/resolve handover process for legacy boards. |
 | Legacy progress | **log_task_progress() / submit_task_for_review()** | Preserve the earlier progress/evidence path for existing records; new direct submissions use **submit_task_with_evidence()**. |
 | Notifications | **private.notify_task_events()**, **private.notify_review_events()**, **private.notify_handover_request()** | Generate in-app notification rows from task, review and handover events. |
+| Student portfolio | **get_teacher_student_portfolio()** | Returns a student's recorded assignment/project participation and teacher-visible sample showcase entries. It rejects callers whose profile role is not TEACHER. |
 
 RLS is enabled on exposed application tables. Private helper functions and checked write RPCs keep privileged operations out of ordinary browser table writes.
 
@@ -233,6 +248,7 @@ The main connected tables are:
 - **reviews** — One teammate decision per task/review round.
 - **audit_log** — Important task, allocation, submission and teacher-decision events.
 - **notifications** — Per-user in-app notifications and read timestamps.
+- **student_portfolio_demo_projects** — Admin-seeded illustrative portfolio projects. Row-level security permits teachers to read them; they remain separate from academic assignment and task history.
 - **task_handover_requests** — Legacy task handover requests and resolutions.
 - **progress_updates / join_lookup_limits** — Earlier progress history and join-code throttling/verification state.
 
@@ -249,6 +265,7 @@ The connected workspace reads these records through Supabase with row-level secu
 ├── src/
 │   ├── app.js
 │   ├── cloud.js
+│   ├── student-portfolio.js
 │   ├── data.js
 │   ├── engine.js
 │   ├── material-ui-shell.js
@@ -267,7 +284,8 @@ The connected workspace reads these records through Supabase with row-level secu
 │   ├── cloud-contract.test.mjs
 │   ├── engine.test.mjs
 │   ├── roster.test.mjs
-│   └── task-distribution.test.mjs
+│   ├── task-distribution.test.mjs
+│   └── student-portfolio.test.mjs
 ├── CORE_SPEC.md
 ├── DEPLOYMENT.md
 ├── FINAL_HANDOFF.md
@@ -293,8 +311,9 @@ Apply the repository migrations in filename order on a **new** Supabase database
 10. **20261212220000_fixed_task_distribution.sql** — A/B/C templates and atomic fixed parent-task distribution.
 11. **20261212230000_lock_distribution_membership_identity.sql** — membership lock after a fixed distribution.
 12. **20261213030000_teacher_assignment_types.sql** — Presentation/Lab project assignment types and the 3–5 team-size constraint.
+13. **20261213043736_student_portfolio_report.sql** — teacher-only portfolio report RPC, row-level security for sample showcases and clearly labelled Gopal Halder demo portfolio entries.
 
-All 12 corresponding migration names are recorded as applied in the currently connected Supabase project. Do not blindly rerun migrations against a populated database. On an existing project, inspect its migration history and apply only missing changes.
+All 13 corresponding migration names are recorded as applied in the currently connected Supabase project. Do not blindly rerun migrations against a populated database. On an existing project, inspect its migration history and apply only missing changes.
 
 GitHub Pages deployment does **not** apply database migrations or deploy Edge Functions.
 
@@ -361,6 +380,7 @@ npm run build
 - **engine.test.mjs** covers local domain logic.
 - **roster.test.mjs** covers CSV parsing and validation.
 - **task-distribution.test.mjs** covers A/B/C template selection, validation and parent-level allocation.
+- **student-portfolio.test.mjs** covers skill-level thresholds and separation of recorded vs sample portfolio counts.
 
 Automated tests do not replace connected multi-account acceptance. Before a wider rollout, test with separate teacher, team-lead and student accounts: join-code gating, 3/4/5-member distribution, membership lock, evidence upload/read permissions, peer-review majority, teacher decisions, roster import and notification visibility.
 
@@ -376,6 +396,7 @@ The current release does **not** include:
 - Parent-task swapping after generation.
 - Email or push notifications from application events.
 - Public registration as a teacher.
-- University-wide student records or a university-wide transcript.
+- Student-facing portfolio reports (teacher-only during this rollout).
+- University-wide academic transcripts or institution-wide student records outside the portfolio's assignment participation data.
 
 See [CORE_SPEC.md](CORE_SPEC.md) for the finalized fixed-distribution specification and [FINAL_HANDOFF.md](FINAL_HANDOFF.md) for its connected acceptance checklist.
