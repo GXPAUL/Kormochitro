@@ -315,7 +315,8 @@ export function memberTaskLoad(s, project) {
   return project.memberIds.map(userId => {
     const mine = tasks.filter(task => task.assigneeId === userId);
     const completed = mine.filter(task => task.status === "COMPLETED").length;
-    return { userId, assigned: mine.length, completed, open: mine.length - completed };
+    return { userId, assigned: mine.length, completed, open: mine.length - completed,
+      percent: mine.length ? Math.round(completed / mine.length * 100) : 0 };
   });
 }
 
