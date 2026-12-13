@@ -356,11 +356,11 @@ File: `SubmissionStorageController.java`, `TaskActionService.java` and `Supabase
 
 The frontend sends a selected file to Java as a multipart request.
 
-Java checks details such as the file size, supported file extension and MIME type. It then sends the file to the existing private Supabase Storage bucket.
+In connected mode, Java is the authority for submission validation. The browser sends the selected file, link and note without making the final validation decision. `SubmissionStorageController` checks the file size, file name and supported extension, chooses the MIME type and sends the file to the existing private Supabase Storage bucket. `TaskActionService` checks that a file or link was provided, validates the URL and note, and checks the storage-path format.
 
-The task submission request separately sends the evidence details. Java checks the submitted URL, note and storage-path format. The database function performs the final ownership and task-state checks before recording the submission.
+The database function performs the final ownership and task-state checks before recording the submission. In local fallback mode only, the JavaScript adapter keeps equivalent checks because it talks directly to Supabase.
 
-A file upload and a task submission are related, but they are separate steps: first store the file, then save the evidence details.
+A file upload and a task submission are related, but they are separate steps: first store the file, then save the evidence details. If saving the submission fails after the upload, the adapter asks Java to remove the unsubmitted file.
 
 ## 12. Portfolio report
 
