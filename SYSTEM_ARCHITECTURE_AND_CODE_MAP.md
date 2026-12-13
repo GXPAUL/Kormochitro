@@ -572,6 +572,10 @@ All routes below are in **TaskActionController.java**. Each handler first checks
 | 223–232 | Checks configuration and normalises the project URL |
 | 234–242 | Small inner RateLimitEntry class: count and reset time |
 
+**Integration note:** AuthService is the exception to the shared database helper pattern. It creates its own RestTemplate and calls the Supabase Auth endpoints plus the profiles REST endpoint for Student ID lookup; it does not call SupabaseService. The feature services use SupabaseService for their normal data/storage/RPC work.
+
+**Login attempt limits:** the current in-memory limiter allows up to 30 attempts per IP and 8 attempts per normalised login identifier in a one-minute window. Because this counter is held in the running Java process, it resets when that process restarts and is not a shared distributed limiter across multiple backend instances.
+
 **Security point:** the secret key never belongs in frontend JavaScript. Ordinary feature reads/writes use the user's access token through SupabaseService; the secret key here has a narrow Student ID lookup purpose.
 
 #### SupabaseService.java — 361 lines
