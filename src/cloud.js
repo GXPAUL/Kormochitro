@@ -7,20 +7,26 @@ while (JAVA_API_URL.endsWith("/")) {
   JAVA_API_URL = JAVA_API_URL.substring(0, JAVA_API_URL.length - 1);
 }
 
-async function callJavaApi(path, method = "GET") {
+async function callJavaApi(path, method = "GET", body = null) {
   const session = unwrap(await supabase.auth.getSession()).session;
 
   if (!session?.access_token) {
     throw new Error("Your session expired. Please sign in again.");
   }
 
-  const response = await fetch(JAVA_API_URL + path, {
-    method,
-    headers: {
-      "Accept": "application/json",
-      "Authorization": "Bearer " + session.access_token
-    }
-  });
+  const headers = {
+    "Accept": "application/json",
+    "Authorization": "Bearer " + session.access_token
+  };
+
+  const options = { method, headers };
+
+  if (body !== null) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(JAVA_API_URL + path, options);
 
   let result = {};
   const responseText = await response.text();
@@ -38,6 +44,10 @@ async function callJavaApi(path, method = "GET") {
   }
 
   return result;
+}
+
+async function callJavaRpc(functionName, parameters) {
+  return callJavaApi("/api/rpc/" + encodeURIComponent(functionName), "POST", parameters);
 }
 
 function unwrap(result) {
@@ -291,10 +301,14 @@ export async function createCloudAssignment(user, input) {
 }
 
 export async function lookupCloudAssignment(code) {
-  const assignmentRows = unwrap(await supabase.rpc("lookup_assignment_by_code", { p_join_code: code }));
+  const assignmentRows = JAVA_API_URL
+    ? await callJavaRpc("lookup_assignment_by_code", { p_join_code: code })
+    : unwrap(await supabase.rpc("lookup_assignment_by_code", { p_join_code: code }));
   if (!assignmentRows?.length) throw new Error("No assignment found for that join code.");
   const assignment = mapAssignment(assignmentRows[0]);
-  const teamRows = unwrap(await supabase.rpc("list_joinable_teams", { p_assignment_id: assignment.id })) || [];
+  const teamRows = (JAVA_API_URL
+    ? await callJavaRpc("list_joinable_teams", { p_assignment_id: assignment.id })
+    : unwrap(await supabase.rpc("list_joinable_teams", { p_assignment_id: assignment.id }))) || [];
   return {
     assignment,
     teams: teamRows.map(row => ({
@@ -311,15 +325,23 @@ export async function lookupCloudAssignment(code) {
 }
 
 export async function createCloudTeam(assignmentId, name, topic) {
-  return unwrap(await supabase.rpc("create_team_and_join", {
+  const parameters = {
     p_assignment_id: assignmentId,
     p_name: String(name).trim(),
     p_topic: String(topic).trim()
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("create_team_and_join", parameters)
+    : unwrap(await supabase.rpc("create_team_and_join", parameters));
 }
 
 export async function joinCloudTeam(teamId) {
-  return unwrap(await supabase.rpc("join_team_by_id", { p_team_id: teamId }));
+  const parameters = { p_team_id: teamId };
+
+  return JAVA_API_URL
+    ? callJavaRpc("join_team_by_id", parameters)
+    : unwrap(await supabase.rpc("join_team_by_id", parameters));
 }
 
 export async function saveCloudSkills(teamId, userId, skills) {
@@ -338,52 +360,76 @@ const taskPayload = task => ({
 });
 
 export async function createCloudTaskPlan(teamId, tasks) {
-  return unwrap(await supabase.rpc("create_task_plan", {
+  const parameters = {
     p_team_id: teamId,
     p_tasks: tasks.map(taskPayload)
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("create_task_plan", parameters)
+    : unwrap(await supabase.rpc("create_task_plan", parameters));
 }
 
 export async function rebalanceCloudPlan(teamId, tasks) {
-  return unwrap(await supabase.rpc("rebalance_pending_plan", {
+  const parameters = {
     p_team_id: teamId,
     p_tasks: tasks.map(task => ({ id: task.id, assignee_id: task.assigneeId, assign_reason: task.assignReason || "" }))
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("rebalance_pending_plan", parameters)
+    : unwrap(await supabase.rpc("rebalance_pending_plan", parameters));
 }
 
 export async function releaseCloudTask(taskId, newAssigneeId, reason) {
-  return unwrap(await supabase.rpc("release_pending_task", {
+  const parameters = {
     p_task_id: taskId,
     p_new_assignee_id: newAssigneeId,
     p_assign_reason: reason
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("release_pending_task", parameters)
+    : unwrap(await supabase.rpc("release_pending_task", parameters));
 }
 
 export async function addCloudTask(teamId, task) {
-  return unwrap(await supabase.rpc("add_team_task", {
+  const parameters = {
     p_team_id: teamId,
     p_task: taskPayload(task)
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("add_team_task", parameters)
+    : unwrap(await supabase.rpc("add_team_task", parameters));
 }
 
 
 export async function createCloudTaskParts(teamId, tasks) {
-  return unwrap(await supabase.rpc("add_team_task_parts", {
+  const parameters = {
     p_team_id: teamId,
     p_tasks: tasks.map(taskPayload)
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("add_team_task_parts", parameters)
+    : unwrap(await supabase.rpc("add_team_task_parts", parameters));
 }
 
 export async function reassignCloudTask(taskId, newAssigneeId, reason) {
-  return unwrap(await supabase.rpc("reassign_team_task", {
+  const parameters = {
     p_task_id: taskId,
     p_new_assignee_id: newAssigneeId,
     p_reason: reason || "Team lead reassigned the task."
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("reassign_team_task", parameters)
+    : unwrap(await supabase.rpc("reassign_team_task", parameters));
 }
 
 export async function createCloudFlexibleTask(teamId, task) {
-  return unwrap(await supabase.rpc("create_flexible_team_task", {
+  const parameters = {
     p_team_id: teamId,
     p_task: {
       title: String(task.title || "").trim(),
@@ -393,22 +439,34 @@ export async function createCloudFlexibleTask(teamId, task) {
       deadline: task.deadline,
       assignee_id: task.assigneeId || null
     }
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("create_flexible_team_task", parameters)
+    : unwrap(await supabase.rpc("create_flexible_team_task", parameters));
 }
 
 export async function requestCloudHandover(taskId, reason) {
-  return unwrap(await supabase.rpc("request_task_handover", {
+  const parameters = {
     p_task_id: taskId,
     p_reason: String(reason || "").trim()
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("request_task_handover", parameters)
+    : unwrap(await supabase.rpc("request_task_handover", parameters));
 }
 
 export async function resolveCloudHandover(requestId, newAssigneeId, note) {
-  return unwrap(await supabase.rpc("resolve_task_handover", {
+  const parameters = {
     p_request_id: requestId,
     p_new_assignee_id: newAssigneeId,
     p_resolution_note: String(note || "").trim()
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("resolve_task_handover", parameters)
+    : unwrap(await supabase.rpc("resolve_task_handover", parameters));
 }
 
 export async function markCloudNotificationRead(notificationId) {
@@ -425,11 +483,15 @@ export async function markAllCloudNotificationsRead(userId) {
 }
 
 export async function logCloudProgress(taskId, hours, note) {
-  return unwrap(await supabase.rpc("log_task_progress", {
+  const parameters = {
     p_task_id: taskId,
     p_hours: Number(hours),
     p_note: String(note).trim()
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("log_task_progress", parameters)
+    : unwrap(await supabase.rpc("log_task_progress", parameters));
 }
 
 const SUBMISSION_BUCKET = "task-submissions";
@@ -482,14 +544,20 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
   }
 
   try {
-    return unwrap(await supabase.rpc("submit_task_with_evidence", {
+    const parameters = {
       p_task_id: task.id,
       p_storage_path: storagePath,
       p_file_name: fileName,
       p_mime_type: mimeType,
       p_external_url: link || null,
       p_note: submissionNote
-    }));
+    };
+
+    if (JAVA_API_URL) {
+      return await callJavaRpc("submit_task_with_evidence", parameters);
+    }
+
+    return unwrap(await supabase.rpc("submit_task_with_evidence", parameters));
   } catch (error) {
     if (storagePath) {
       const cleanup = await supabase.storage.from(SUBMISSION_BUCKET).remove([storagePath]);
@@ -500,19 +568,27 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
 }
 
 export async function castCloudVote(taskId, decision, comment) {
-  return unwrap(await supabase.rpc("cast_task_review_vote", {
+  const parameters = {
     p_task_id: taskId,
     p_decision: decision,
     p_comment: String(comment || "").trim()
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("cast_task_review_vote", parameters)
+    : unwrap(await supabase.rpc("cast_task_review_vote", parameters));
 }
 
 export async function teacherCloudDecision(taskId, decision, note) {
-  return unwrap(await supabase.rpc("teacher_override_task", {
+  const parameters = {
     p_task_id: taskId,
     p_decision: decision,
     p_note: String(note).trim()
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("teacher_override_task", parameters)
+    : unwrap(await supabase.rpc("teacher_override_task", parameters));
 }
 
 
@@ -524,10 +600,14 @@ export async function importCloudRoster(assignmentId, students) {
     team: student.team,
     topic: student.topic
   }));
-  return unwrap(await supabase.rpc("import_assignment_roster", {
+  const parameters = {
     p_assignment_id: assignmentId,
     p_rows: rows
-  }));
+  };
+
+  return JAVA_API_URL
+    ? callJavaRpc("import_assignment_roster", parameters)
+    : unwrap(await supabase.rpc("import_assignment_roster", parameters));
 }
 
 
