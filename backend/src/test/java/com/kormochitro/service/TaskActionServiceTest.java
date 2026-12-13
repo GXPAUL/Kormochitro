@@ -86,6 +86,68 @@ class TaskActionServiceTest {
     }
 
     @Test
+    void rejectsReviewChangeRequestWithoutComment() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        Map<String, Object> input = new HashMap<>();
+        input.put("decision", "NEEDS_CHANGES");
+        input.put("comment", " ");
+
+        assertThrows(ApiException.class,
+                () -> service.castReviewVote("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
+    void rejectsInvalidTeacherDecision() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        Map<String, Object> input = new HashMap<>();
+        input.put("decision", "MAYBE");
+        input.put("note", "Review");
+
+        assertThrows(ApiException.class,
+                () -> service.teacherDecision("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
+    void rejectsTaskEffortOutsideAllowedRange() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        Map<String, Object> input = new HashMap<>();
+        input.put("title", "Extra work");
+        input.put("task_type", "CODE");
+        input.put("effort_points", 9);
+        input.put("deadline", "2026-12-20");
+        input.put("assignee_id", UUID.randomUUID().toString());
+
+        assertThrows(ApiException.class,
+                () -> service.addTask("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
+    void rejectsDuplicateOwnersInTaskParts() {
+        TaskActionService service = new TaskActionService(supabaseService);
+        String memberId = UUID.randomUUID().toString();
+        Map<String, Object> first = new HashMap<>();
+        first.put("title", "First task");
+        first.put("task_type", "CODE");
+        first.put("deadline", "2026-12-20");
+        first.put("assignee_id", memberId);
+        Map<String, Object> second = new HashMap<>();
+        second.put("title", "Second task");
+        second.put("task_type", "DESIGN");
+        second.put("deadline", "2026-12-20");
+        second.put("assignee_id", memberId);
+
+        Map<String, Object> input = new HashMap<>();
+        input.put("tasks", java.util.List.of(first, second));
+
+        assertThrows(ApiException.class,
+                () -> service.addTaskParts("token", UUID.randomUUID(), input));
+        verifyNoInteractions(supabaseService);
+    }
+
+    @Test
     void rejectsMissingHandoverAssignee() {
         TaskActionService service = new TaskActionService(supabaseService);
         Map<String, Object> input = new HashMap<>();

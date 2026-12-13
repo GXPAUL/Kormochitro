@@ -466,50 +466,60 @@ export async function rebalanceCloudPlan(teamId, tasks) {
 }
 
 export async function releaseCloudTask(taskId, newAssigneeId, reason) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/tasks/" + encodeURIComponent(taskId) + "/release", "PATCH", {
+      newAssigneeId,
+      reason: String(reason || "").trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("release_pending_task", {
     p_task_id: taskId,
     p_new_assignee_id: newAssigneeId,
     p_assign_reason: reason
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("release_pending_task", parameters)
-    : unwrap(await supabase.rpc("release_pending_task", parameters));
+  }));
 }
 
 export async function addCloudTask(teamId, task) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/tasks", "POST", taskPayload(task));
+  }
+
+  return unwrap(await supabase.rpc("add_team_task", {
     p_team_id: teamId,
     p_task: taskPayload(task)
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("add_team_task", parameters)
-    : unwrap(await supabase.rpc("add_team_task", parameters));
+  }));
 }
 
 
 export async function createCloudTaskParts(teamId, tasks) {
-  const parameters = {
-    p_team_id: teamId,
-    p_tasks: tasks.map(taskPayload)
-  };
+  const rows = tasks.map(taskPayload);
 
-  return JAVA_API_URL
-    ? callJavaRpc("add_team_task_parts", parameters)
-    : unwrap(await supabase.rpc("add_team_task_parts", parameters));
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/teams/" + encodeURIComponent(teamId) + "/tasks/parts", "POST", {
+      tasks: rows
+    });
+  }
+
+  return unwrap(await supabase.rpc("add_team_task_parts", {
+    p_team_id: teamId,
+    p_tasks: rows
+  }));
 }
 
 export async function reassignCloudTask(taskId, newAssigneeId, reason) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/tasks/" + encodeURIComponent(taskId) + "/reassign", "PATCH", {
+      newAssigneeId,
+      reason: String(reason || "").trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("reassign_team_task", {
     p_task_id: taskId,
     p_new_assignee_id: newAssigneeId,
     p_reason: reason || "Team lead reassigned the task."
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("reassign_team_task", parameters)
-    : unwrap(await supabase.rpc("reassign_team_task", parameters));
+  }));
 }
 
 export async function createCloudFlexibleTask(teamId, task) {
@@ -702,27 +712,33 @@ export async function submitCloudTask(task, project, { file = null, externalUrl 
 }
 
 export async function castCloudVote(taskId, decision, comment) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/tasks/" + encodeURIComponent(taskId) + "/review", "POST", {
+      decision,
+      comment: String(comment || "").trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("cast_task_review_vote", {
     p_task_id: taskId,
     p_decision: decision,
     p_comment: String(comment || "").trim()
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("cast_task_review_vote", parameters)
-    : unwrap(await supabase.rpc("cast_task_review_vote", parameters));
+  }));
 }
 
 export async function teacherCloudDecision(taskId, decision, note) {
-  const parameters = {
+  if (JAVA_API_URL) {
+    return callJavaApi("/api/tasks/" + encodeURIComponent(taskId) + "/teacher-decision", "POST", {
+      decision,
+      note: String(note || "").trim()
+    });
+  }
+
+  return unwrap(await supabase.rpc("teacher_override_task", {
     p_task_id: taskId,
     p_decision: decision,
-    p_note: String(note).trim()
-  };
-
-  return JAVA_API_URL
-    ? callJavaRpc("teacher_override_task", parameters)
-    : unwrap(await supabase.rpc("teacher_override_task", parameters));
+    p_note: String(note || "").trim()
+  }));
 }
 
 

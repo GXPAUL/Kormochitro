@@ -132,6 +132,203 @@ public class TaskActionService {
         return supabaseService.callRpc(token, "log_task_progress", parameters);
     }
 
+    public Object releasePendingTask(String token, UUID taskId, Map<String, Object> input) {
+        String newAssigneeId = readUuid(input.get("newAssigneeId"), "Choose another current team member.");
+        String reason = text(input.get("reason")).trim();
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_task_id", taskId.toString());
+        parameters.put("p_new_assignee_id", newAssigneeId);
+        parameters.put("p_assign_reason", reason);
+
+        return supabaseService.callRpc(token, "release_pending_task", parameters);
+    }
+
+    public Object reassignTask(String token, UUID taskId, Map<String, Object> input) {
+        String newAssigneeId = readUuid(input.get("newAssigneeId"), "Choose a different current team member.");
+        String reason = text(input.get("reason")).trim();
+
+        if (reason.isEmpty()) {
+            reason = "Team lead reassigned the task.";
+        }
+
+        if (reason.length() > 240) {
+            throw new ApiException(400, "The reassignment reason is too long.");
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_task_id", taskId.toString());
+        parameters.put("p_new_assignee_id", newAssigneeId);
+        parameters.put("p_reason", reason);
+
+        return supabaseService.callRpc(token, "reassign_team_task", parameters);
+    }
+
+    public Object addTask(String token, UUID teamId, Map<String, Object> input) {
+        Map<String, Object> task = cleanTask(input, true);
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_team_id", teamId.toString());
+        parameters.put("p_task", task);
+
+        return supabaseService.callRpc(token, "add_team_task", parameters);
+    }
+
+    public Object addTaskParts(String token, UUID teamId, Map<String, Object> input) {
+        Object value = input.get("tasks");
+
+        if (!(value instanceof java.util.List<?>)) {
+            throw new ApiException(400, "Task parts must be a list.");
+        }
+
+        java.util.List<?> sourceTasks = (java.util.List<?>) value;
+
+        if (sourceTasks.isEmpty()) {
+            throw new ApiException(400, "Add at least one task part.");
+        }
+
+        java.util.List<Map<String, Object>> tasks = new java.util.ArrayList<>();
+        java.util.Set<String> assignees = new java.util.HashSet<>();
+
+        for (int i = 0; i < sourceTasks.size(); i++) {
+            Map<String, Object> source = readTask(sourceTasks.get(i), i);
+            Map<String, Object> task = cleanTask(source, false);
+            String assigneeId = String.valueOf(task.get("assignee_id"));
+
+            if (assignees.contains(assigneeId)) {
+                throw new ApiException(400, "Each team member must receive exactly one part.");
+            }
+
+            assignees.add(assigneeId);
+            tasks.add(task);
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_team_id", teamId.toString());
+        parameters.put("p_tasks", tasks);
+
+        return supabaseService.callRpc(token, "add_team_task_parts", parameters);
+    }
+
+    public Object castReviewVote(String token, UUID taskId, Map<String, Object> input) {
+        String decision = text(input.get("decision")).trim().toUpperCase(Locale.ROOT);
+        String comment = text(input.get("comment")).trim();
+
+        if (!decision.equals("ACCEPT")
+                && !decision.equals("NEEDS_CHANGES")
+                && !decision.equals("REJECT")) {
+            throw new ApiException(400, "Choose a valid review decision.");
+        }
+
+        if (!decision.equals("ACCEPT") && comment.isEmpty()) {
+            throw new ApiException(400, "Add a comment when requesting changes or rejecting work.");
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_task_id", taskId.toString());
+        parameters.put("p_decision", decision);
+        parameters.put("p_comment", comment);
+
+        return supabaseService.callRpc(token, "cast_task_review_vote", parameters);
+    }
+
+    public Object teacherDecision(String token, UUID taskId, Map<String, Object> input) {
+        String decision = text(input.get("decision")).trim().toUpperCase(Locale.ROOT);
+        String note = text(input.get("note")).trim();
+
+        if (!decision.equals("ACCEPT") && !decision.equals("RETURN")) {
+            throw new ApiException(400, "Choose Accept or Return.");
+        }
+
+        if (note.isEmpty()) {
+            throw new ApiException(400, "Enter a reason for the teacher decision.");
+        }
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("p_task_id", taskId.toString());
+        parameters.put("p_decision", decision);
+        parameters.put("p_note", note);
+
+        return supabaseService.callRpc(token, "teacher_override_task", parameters);
+    }
+
+    private Map<String, Object> cleanTask(Map<String, Object> input, boolean requireEffort) {
+        String title = text(input.get("title")).trim();
+        String description = text(input.get("description"));
+        String taskType = text(input.get("task_type")).trim().toUpperCase(Locale.ROOT);
+        String deadline = text(input.get("deadline")).trim();
+        String assignReason = text(input.get("assign_reason"));
+        String assigneeId = readUuid(input.get("assignee_id"), "Assign the task to a team member.");
+
+        if (title.length() < 2 || title.length() > 160) {
+            throw new ApiException(400, "Task title must be between 2 and 160 characters.");
+        }
+
+        if (!isTaskType(taskType)) {
+            throw new ApiException(400, "Choose a valid task category.");
+        }
+
+        try {
+            LocalDate.parse(deadline);
+        } catch (DateTimeParseException error) {
+            throw new ApiException(400, "Choose a valid task deadline.");
+        }
+
+        Map<String, Object> task = new HashMap<>();
+        task.put("title", title);
+        task.put("description", description);
+        task.put("task_type", taskType);
+        task.put("deadline", deadline);
+        task.put("assignee_id", assigneeId);
+        task.put("assign_reason", assignReason);
+
+        if (requireEffort) {
+            Object effortValue = input.get("effort_points");
+
+            if (!(effortValue instanceof Number)) {
+                throw new ApiException(400, "Effort points must be a whole number from 1 to 8.");
+            }
+
+            Number number = (Number) effortValue;
+            double amount = number.doubleValue();
+            int effort = number.intValue();
+
+            if (Double.isNaN(amount) || Double.isInfinite(amount)
+                    || amount != effort || effort < 1 || effort > 8) {
+                throw new ApiException(400, "Effort points must be a whole number from 1 to 8.");
+            }
+
+            task.put("effort_points", effort);
+        } else {
+            task.put("effort_points", 1);
+        }
+
+        return task;
+    }
+
+    private Map<String, Object> readTask(Object value, int index) {
+        if (!(value instanceof Map<?, ?>)) {
+            throw new ApiException(400, "Task part " + (index + 1) + " has invalid details.");
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        Map<?, ?> source = (Map<?, ?>) value;
+
+        for (Map.Entry<?, ?> entry : source.entrySet()) {
+            result.put(String.valueOf(entry.getKey()), entry.getValue());
+        }
+
+        return result;
+    }
+
+    private String readUuid(Object value, String message) {
+        try {
+            return UUID.fromString(text(value).trim()).toString();
+        } catch (IllegalArgumentException error) {
+            throw new ApiException(400, message);
+        }
+    }
+
     private boolean isTaskType(String value) {
         return value.equals("CODE")
                 || value.equals("DESIGN")

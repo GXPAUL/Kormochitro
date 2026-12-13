@@ -28,3 +28,6 @@ Flexible task creation, progress updates and task handovers use dedicated Java e
 
 
 Task plan creation and rebalancing also use dedicated Java endpoints. Java checks task titles, categories, effort-point ranges, deadlines and task identifiers before calling the existing database functions. The database still checks the team lead, current team members and whether work has already started.
+
+
+Extra tasks, task parts, task release, task reassignment, peer-review votes and teacher decisions now use dedicated Java methods in `TaskActionService`. Java checks required fields, task categories, effort points, task owners, review choices and decision reasons. The database still enforces the signed-in user's actual role, team relationship, task state and transaction rules.

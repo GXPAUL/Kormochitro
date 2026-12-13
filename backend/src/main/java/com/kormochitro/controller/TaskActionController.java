@@ -24,6 +24,60 @@ public class TaskActionController {
         this.taskActionService = taskActionService;
     }
 
+    @PatchMapping("/tasks/{taskId}/release")
+    public Object releasePendingTask(
+            @PathVariable UUID taskId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.releasePendingTask(token, taskId, input);
+    }
+
+    @PatchMapping("/tasks/{taskId}/reassign")
+    public Object reassignTask(
+            @PathVariable UUID taskId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.reassignTask(token, taskId, input);
+    }
+
+    @PostMapping("/teams/{teamId}/tasks")
+    public Object addTask(
+            @PathVariable UUID teamId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.addTask(token, teamId, input);
+    }
+
+    @PostMapping("/teams/{teamId}/tasks/parts")
+    public Object addTaskParts(
+            @PathVariable UUID teamId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.addTaskParts(token, teamId, input);
+    }
+
+    @PostMapping("/tasks/{taskId}/review")
+    public Object castReviewVote(
+            @PathVariable UUID taskId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.castReviewVote(token, taskId, input);
+    }
+
+    @PostMapping("/tasks/{taskId}/teacher-decision")
+    public Object teacherDecision(
+            @PathVariable UUID taskId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> input) {
+        String token = supabaseService.checkUser(authorization);
+        return taskActionService.teacherDecision(token, taskId, input);
+    }
+
     @PostMapping("/teams/{teamId}/tasks/flexible")
     public Object createFlexibleTask(
             @PathVariable UUID teamId,

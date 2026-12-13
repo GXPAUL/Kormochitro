@@ -26,13 +26,7 @@ public class DatabaseController {
         allowedFunctions.put("list_joinable_teams", "list_joinable_teams");
         allowedFunctions.put("create_team_and_join", "create_team_and_join");
         allowedFunctions.put("join_team_by_id", "join_team_by_id");
-        allowedFunctions.put("release_pending_task", "release_pending_task");
-        allowedFunctions.put("add_team_task", "add_team_task");
-        allowedFunctions.put("add_team_task_parts", "add_team_task_parts");
-        allowedFunctions.put("reassign_team_task", "reassign_team_task");
         allowedFunctions.put("submit_task_with_evidence", "submit_task_with_evidence");
-        allowedFunctions.put("cast_task_review_vote", "cast_task_review_vote");
-        allowedFunctions.put("teacher_override_task", "teacher_override_task");
         allowedFunctions.put("import_assignment_roster", "import_assignment_roster");
         allowedFunctions.put("generate_team_task_distribution", "generate_team_task_distribution");
     }
