@@ -6,14 +6,20 @@ on:
       - java-backend-mvp
     paths:
       - "backend/**"
-      - "src/cloud.js"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "supabase/**"
       - ".github/workflows/java-backend.yml"
   pull_request:
     branches:
       - main
     paths:
       - "backend/**"
-      - "src/cloud.js"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "supabase/**"
       - ".github/workflows/java-backend.yml"
 
 jobs:
