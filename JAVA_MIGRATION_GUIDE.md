@@ -112,7 +112,7 @@ This branch now contains a broad Java backend implementation, not just the first
 
 When `VITE_JAVA_API_URL` is configured, the frontend adapter routes its backend operations through named Java endpoints. The Java API covers authentication login and registration, workspace loading, assignment and team operations, task planning and actions, roster import, evidence upload and submission, peer review, teacher decisions, task distribution preview, portfolio summaries, skill updates and notification updates.
 
-The browser still uses Supabase Auth to keep and refresh its session, and Supabase Realtime remains the notification channel. This is intentional; those browser responsibilities do not need to be duplicated in Java.
+The active application flows now send their connected feature operations through named Java endpoints. The browser still uses Supabase Auth to keep and refresh its session, and Supabase Realtime remains the notification channel. Direct Supabase data-operation paths in `cloud.js` remain only as a compatibility fallback when `VITE_JAVA_API_URL` is not configured.
 
 Java now performs request validation, feature orchestration and selected application calculations. PostgreSQL remains responsible for the underlying tables, RLS policies and many protected transactional writes. Java calls the specific database functions required by each service using the signed-in user's token. The generic public `/api/rpc/{functionName}` gateway has been removed.
 
