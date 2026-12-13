@@ -304,9 +304,9 @@ Files:
 - `ParentTask.java`
 - `TaskDefinition.java`
 
-The preview endpoint creates a plan without saving it. The service supports the 3-, 4- and 5-person templates.
+The preview endpoint creates a plan without saving it. The saved-distribution endpoint uses the same Java planner, but first reads the current team members from Supabase using the signed-in user's token.
 
-The service creates parent-task objects, assigns child tasks to them and shuffles the parent-task order before assigning one parent task to each member.
+The service creates parent-task objects, assigns child tasks to them and shuffles the parent-task order before assigning one parent task to each member. For a saved distribution, the controller sends only the parent-code-to-member mapping to the database.
 
 This is a good example for explaining basic Java:
 - Classes and objects represent the plan and tasks.
@@ -315,7 +315,7 @@ This is a good example for explaining basic Java:
 - `Collections.shuffle` changes the order.
 - A validation check rejects unsupported team sizes or duplicate/empty member IDs.
 
-The preview is Java logic. The real saved distribution still uses the existing protected database function. This avoids having two competing sources of truth for the saved transaction.
+The Java service decides the randomized allocation. The new `save_team_task_distribution_java` database function checks the team lead, verifies that every current member and every parent task appears exactly once, and saves the parent rows, child tasks and audit record in one transaction. The older `generate_team_task_distribution` function remains available for the legacy direct-Supabase fallback. This keeps the database as the final authority for permissions and atomic saving.
 
 ## 10. Roster import: reading a CSV file
 
@@ -454,7 +454,7 @@ However:
 - Supabase Realtime still provides notification updates.
 - PostgreSQL tables, RLS policies and transactional functions remain.
 - Several sensitive writes are still performed by PostgreSQL functions called internally by Java.
-- The saved task-distribution operation still uses the protected database function; Java provides the preview algorithm.
+- Java now chooses the parent-task allocation for saved distributions; PostgreSQL validates it and performs the protected transaction.
 - The main application branch has not been replaced by this migration branch.
 
 The goal is not to remove database security. The goal is to move the application-facing backend work into understandable Java while keeping the existing database protections intact.
