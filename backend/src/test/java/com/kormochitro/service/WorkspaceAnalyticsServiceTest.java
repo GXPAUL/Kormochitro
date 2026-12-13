@@ -46,6 +46,14 @@ class WorkspaceAnalyticsServiceTest {
         assertEquals(4, assignmentSummary.get("taskCount"));
         assertEquals(1, assignmentSummary.get("completedTaskCount"));
 
+        List<Map<String, Object>> acceptedResources =
+                (List<Map<String, Object>>) result.get("acceptedResources");
+        assertEquals(1, acceptedResources.size());
+        Map<String, Object> acceptedResource = acceptedResources.get(0);
+        assertEquals("task-three", ((Map<String, Object>) acceptedResource.get("task")).get("id"));
+
+        assertEquals(1, result.get("unreadNotificationCount"));
+
         Map<String, List<Map<String, Object>>> loads =
                 (Map<String, List<Map<String, Object>>>) result.get("memberTaskLoads");
         assertEquals(2, loads.get("team-one").size());
@@ -164,6 +172,16 @@ class WorkspaceAnalyticsServiceTest {
         workspace.put("projects", projects);
         workspace.put("tasks", tasks);
         workspace.put("reviews", reviews);
+        workspace.put("submissions", List.of(
+                row("id", "submission-one", "taskId", "task-three", "round", 1,
+                        "fileName", "result.pdf", "createdAt", "2026-12-12T10:00:00Z"),
+                row("id", "submission-old", "taskId", "task-one", "round", 1,
+                        "fileName", "old.pdf", "createdAt", "2026-12-10T10:00:00Z")
+        ));
+        workspace.put("notifications", List.of(
+                row("id", "notice-unread", "readAt", null),
+                row("id", "notice-read", "readAt", "2026-12-12T10:00:00Z")
+        ));
         workspace.put("progress", List.of(
                 row("id", "progress-one", "memberId", "student-one", "hours", 2.5),
                 row("id", "progress-two", "memberId", "student-two", "hours", 1.0)
