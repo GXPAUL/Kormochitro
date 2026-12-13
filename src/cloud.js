@@ -280,10 +280,6 @@ export async function createCloudAssignment(user, input) {
   const maxTeamSize = Number(input.maxTeamSize);
   if (![3, 4, 5].includes(maxTeamSize)) throw new Error("Team size must be 3, 4 or 5 students.");
   const assignmentType = assignmentTypeFor(input);
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let tail = "";
-  const bytes = crypto.getRandomValues(new Uint8Array(4));
-  for (const byte of bytes) tail += alphabet[byte % alphabet.length];
   const payload = {
     teacher_id: user.id,
     title: String(input.title).trim(),
@@ -293,9 +289,19 @@ export async function createCloudAssignment(user, input) {
     assignment_type: assignmentType,
     start_date: input.startDate,
     deadline: input.deadline,
-    max_team_size: maxTeamSize,
-    join_code: `KRM-${tail}`
+    max_team_size: maxTeamSize
   };
+
+  if (JAVA_API_URL) {
+    return mapAssignment(await callJavaApi("/api/assignments", "POST", payload));
+  }
+
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let tail = "";
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  for (const byte of bytes) tail += alphabet[byte % alphabet.length];
+  payload.join_code = `KRM-${tail}`;
+
   const result = await supabase.from("assignments").insert(payload).select("*").single();
   return mapAssignment(unwrap(result));
 }
