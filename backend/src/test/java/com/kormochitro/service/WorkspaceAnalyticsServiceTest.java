@@ -54,6 +54,11 @@ class WorkspaceAnalyticsServiceTest {
 
         assertEquals(1, result.get("unreadNotificationCount"));
 
+        Map<String, List<Map<String, Object>>> handovers =
+                (Map<String, List<Map<String, Object>>>) result.get("openHandoverRequestsByTeam");
+        assertEquals(1, handovers.get("team-one").size());
+        assertEquals("handover-open", handovers.get("team-one").get(0).get("id"));
+
         Map<String, List<Map<String, Object>>> loads =
                 (Map<String, List<Map<String, Object>>>) result.get("memberTaskLoads");
         assertEquals(2, loads.get("team-one").size());
@@ -181,6 +186,10 @@ class WorkspaceAnalyticsServiceTest {
         workspace.put("notifications", List.of(
                 row("id", "notice-unread", "readAt", null),
                 row("id", "notice-read", "readAt", "2026-12-12T10:00:00Z")
+        ));
+        workspace.put("handoverRequests", List.of(
+                row("id", "handover-open", "taskId", "task-one", "status", "OPEN"),
+                row("id", "handover-resolved", "taskId", "task-three", "status", "RESOLVED")
         ));
         workspace.put("progress", List.of(
                 row("id", "progress-one", "memberId", "student-one", "hours", 2.5),
