@@ -46,7 +46,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 
 The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint now reads the current team members and generates the randomized parent-task allocation in Java. PostgreSQL verifies the team lead, membership, unique assignments and template before saving all parent tasks, child tasks and the audit record in one transaction. The teacher portfolio endpoint assembles report data in `TeacherPortfolioService` using normal RLS-protected table reads with the teacher's access token. `PortfolioService` calculates the summary in Java. The previous portfolio RPC is no longer used by the Java endpoint.
 
-The frontend adapter now supports sending workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications, skill updates and evidence file uploads through Java when `VITE_JAVA_API_URL` is set. The workspace response also contains Java-calculated dashboard analytics: team completion and status counts, member task loads, review history and queue, teacher attention alerts, assignment report rows and totals, student portfolio metrics, accepted resources, unread notification totals and open handover grouping. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
+The frontend adapter sends workspace reads, assignment creation, task/team operations, task distribution, portfolio reports, notifications and evidence uploads through named Java endpoints. The workspace response also contains Java-calculated dashboard analytics: team completion and status counts, member task loads, review history and queue, teacher attention alerts, assignment report rows and totals, student portfolio metrics, accepted resources, unread notification totals and open handover grouping. `VITE_JAVA_API_URL` is required for connected operations; when it is missing, the adapter reports a configuration error instead of silently accessing Supabase tables or functions.
 
 ## Run locally
 
@@ -110,13 +110,13 @@ The database HTTP client uses Spring's `JdkClientHttpRequestFactory` with Java's
 
 This branch now contains a broad Java backend implementation, not just the first migration slice.
 
-When `VITE_JAVA_API_URL` is configured, the frontend adapter routes its backend operations through named Java endpoints. The Java API covers authentication login and registration, workspace loading, assignment and team operations, task planning and actions, roster import, evidence upload and submission, peer review, teacher decisions, task distribution preview, portfolio summaries, skill updates and notification updates.
+The frontend adapter routes connected backend operations through named Java endpoints. The Java API covers authentication login and registration, workspace loading, assignment and team operations, task actions, roster import, evidence upload and submission, peer review, teacher decisions, task distribution, portfolio reports and notification updates.
 
-The active application flows now send their connected feature operations through named Java endpoints. The browser still uses Supabase Auth to keep and refresh its session, and Supabase Realtime remains the notification channel. Direct Supabase data-operation paths in `cloud.js` remain only as a compatibility fallback when `VITE_JAVA_API_URL` is not configured.
+The active application flows send their connected feature operations through Java. `src/cloud.js` is now a Java API adapter: it contains no direct Supabase table reads, table writes, RPC calls or Storage operations. Supabase Auth remains in the browser only to keep the session and install the access token returned by Java; Supabase Realtime remains the notification channel in `app.js`. The local demo continues to use the browser store and local JavaScript simulation, not the connected database adapter.
 
 Java now performs request validation, feature orchestration, teacher portfolio data assembly and selected application calculations. Assignment creation validation and join-code generation are kept in a dedicated `AssignmentService`, with `AssignmentController` focused on HTTP handling. PostgreSQL remains responsible for the underlying tables, RLS policies and many protected transactional writes. Java calls the specific database functions required by each service using the signed-in user's token. The generic public `/api/rpc/{functionName}` gateway has been removed.
 
-Private evidence file upload and removal are routed through Java, while Supabase Storage remains the private file store. Java now generates the allocation used by the saved task-distribution operation. The database function `save_team_task_distribution_java` performs the final validation and atomic save; the older `generate_team_task_distribution` function remains for the legacy direct-Supabase fallback.
+Private evidence file upload and removal are routed through Java, while Supabase Storage remains the private file store. Java generates the allocation used by the saved task-distribution operation. The database function `save_team_task_distribution_java` performs the final validation and atomic save. The older `generate_team_task_distribution` function may remain in the database migration history, but the current Java-only adapter does not call it.
 
 ### PostgreSQL functions that Java still calls
 
@@ -154,10 +154,10 @@ The Java service performs understandable input validation before calling these f
 
 ### What remains
 
-1. Continue reviewing the remaining JavaScript-side derived application logic. The connected dashboard calculations and teacher portfolio assembly are now handled by Java. Remaining frontend calculations are primarily local-demo fallbacks, UI formatting, date display and small presentation-level transformations.
-2. Preserve PostgreSQL RLS and transaction checks. Only replace a database function when the Java alternative can preserve the same ownership, role, task-state and atomicity protections.
-3. Add end-to-end acceptance tests for the real account, assignment, team, task, review, submission and teacher-portfolio flows.
-4. Deploy the Java backend and configure the frontend's `VITE_JAVA_API_URL` only after the hosting setup and acceptance tests are ready.
+1. Run end-to-end acceptance tests for real teacher/student accounts and the assignment, team, task, review, submission, notification and portfolio flows.
+2. Apply every required Supabase migration, including `20261213060000_java_generated_task_distribution.sql`, before testing the saved Java distribution endpoint.
+3. Deploy the Spring Boot API, configure its Supabase and CORS environment variables, then set the frontend's `VITE_JAVA_API_URL` to the deployed Java API.
+4. Remove the previously deployed `login-by-id` Supabase Edge Function from the Supabase project if it is still deployed; its source and configuration have been removed from this branch because Java now handles student-ID login.
 
 ### Learning the code
 
