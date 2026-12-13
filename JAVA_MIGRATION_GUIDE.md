@@ -17,12 +17,20 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 
 | Endpoint | Purpose |
 |---|---|
-| GET /api/health | Checks that the Java server is running |\n| POST /api/assignments | Validates and creates a teacher assignment with a Java-generated join code |
+| GET /api/health | Checks that the Java server is running |
+| GET /api/workspace | Loads the signed-in user's connected workspace through Java |
+| PATCH /api/teams/{teamId}/members/{userId}/skills | Updates team member skills |
+| PATCH /api/notifications/{notificationId}/read | Marks one notification as read |
+| PATCH /api/notifications/read-all/{userId} | Marks the user's unread notifications as read |
+| POST /api/assignments | Validates and creates a teacher assignment with a Java-generated join code |
 | POST /api/task-distribution/preview | Creates a non-saving Java preview using the A/B/C rules |
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
-| GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |\n| POST /api/rpc/{functionName} | Runs one of the explicitly allowed, authenticated database operations |
+| GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function and calculates the report summary in Java |
+| POST /api/rpc/{functionName} | Runs one of the explicitly allowed, authenticated database operations |
 
-The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.\n\nThe frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
+The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution. The portfolio endpoint also calculates the skill levels and report summary in Java, then returns the original project data with a `javaSummary` field for the existing report screen.
+
+The frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
 ## Run locally
 
@@ -38,7 +46,9 @@ $env:CORS_ALLOWED_ORIGINS="http://localhost:5173"
 mvn spring-boot:run
 ```
 
-Do not put a Supabase secret key or service-role key in this project.\n\nFor the frontend, copy `.env.example` to `.env.local` and set `VITE_JAVA_API_URL=http://localhost:8080`. Restart Vite after changing the environment file. For the deployed frontend, set the same variable in its build environment to the deployed Java API URL.
+Do not put a Supabase secret key or service-role key in this project.
+
+For the frontend, copy `.env.example` to `.env.local` and set `VITE_JAVA_API_URL=http://localhost:8080`. Restart Vite after changing the environment file. For the deployed frontend, set the same variable in its build environment to the deployed Java API URL.
 
 Check the server at:
 
@@ -68,14 +78,14 @@ We are intentionally using basic Java syntax. There is no Lombok, Java record, S
 
 ## Important current limitation
 
-This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Assignment creation, task creation, team operations, assignment lookup, task distribution, evidence submission, peer review, teacher decisions, handovers, progress updates and roster import can also run through the Java API or RPC gateway. The database remains responsible for its existing transactional rules and row-level security. Workspace loading, account sign-in, file uploads and a few direct table updates still use the existing Supabase client.
+This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Workspace reads, assignment creation, task creation, team operations, assignment lookup, task distribution, evidence submission metadata, peer review, teacher decisions, handovers, progress updates, roster import, skill updates and notification read updates can run through Java when the API URL is configured. The database continues enforcing its existing transactional rules and row-level security. Supabase's browser SDK still handles sign-in/session storage and student registration; private file uploads and cleanup still use Supabase Storage from the browser.
 
 Next migration work:
 
 1. Configure and deploy the Java service, then enable `VITE_JAVA_API_URL` for the frontend.
-2. Move assignment, team and task operations into Java API endpoints.
-3. Move evidence submission, peer review, teacher decisions, notifications and roster import.
-4. Move the remaining workspace reads and authentication helper calls.
+2. Move student-ID login and registration helper logic into a Java-backed flow while retaining Supabase Auth.
+3. Move private file upload and cleanup through Java if the deployment supports multipart requests.
+4. Add end-to-end tests for account, team, task, review, submission and teacher report flows.
 5. Complete student and teacher acceptance tests before switching the deployed frontend.
 
 Keep the existing Supabase migrations and database functions until each corresponding Java integration is tested. Do not disable RLS to make the Java code easier.
