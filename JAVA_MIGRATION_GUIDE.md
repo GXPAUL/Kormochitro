@@ -22,7 +22,7 @@ The Java server forwards the signed-in user's access token to Supabase. It never
 | POST /api/teams/{teamId}/task-distribution | Calls the existing checked database function to save the distribution |
 | GET /api/teacher/students/{studentId}/portfolio | Calls the existing teacher-only portfolio function |
 
-The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution.
+The preview endpoint is for learning and checking the allocation. It does not save anything. The generate endpoint performs the real saved distribution.\n\nThe frontend adapter now supports sending task-distribution and teacher-portfolio requests through Java when `VITE_JAVA_API_URL` is set. Without this setting, the existing Supabase path remains active. This lets us test the Java API without interrupting the currently deployed frontend.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ $env:CORS_ALLOWED_ORIGINS="http://localhost:5173"
 mvn spring-boot:run
 ```
 
-Do not put a Supabase secret key or service-role key in this project.
+Do not put a Supabase secret key or service-role key in this project.\n\nFor the frontend, copy `.env.example` to `.env.local` and set `VITE_JAVA_API_URL=http://localhost:8080`. Restart Vite after changing the environment file. For the deployed frontend, set the same variable in its build environment to the deployed Java API URL.
 
 Check the server at:
 
