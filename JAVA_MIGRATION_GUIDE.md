@@ -11,7 +11,7 @@ The existing JavaScript application remains unchanged on `main`. This branch add
 - Existing Supabase Auth: validates the signed-in user's session.
 - Existing Supabase PostgreSQL: keeps the current tables, RLS policies and checked database functions.
 
-The Java server forwards the signed-in user's access token to Supabase. It never uses a service-role key. The existing database functions remain responsible for sensitive operations and atomic writes.
+Normal Java data operations forward the signed-in user's access token so PostgreSQL RLS can enforce that user's permissions. The one deliberate exception is student-ID-to-email resolution: `AuthService` uses the server-only `SUPABASE_SECRET_KEY` to read only the email for the submitted login ID. That elevated lookup is narrowly scoped and is never used for ordinary workspace or portfolio reads. No service-role key is used.
 
 ## First Java endpoints
 
@@ -62,7 +62,7 @@ $env:CORS_ALLOWED_ORIGINS="http://localhost:5173"
 mvn spring-boot:run
 ```
 
-Do not put a Supabase secret key or service-role key in this project.
+Never put a Supabase secret key or service-role key in source control or public frontend configuration. `SUPABASE_SECRET_KEY` is supplied only as a private environment variable to the Java server.
 
 For the frontend, copy `.env.example` to `.env.local` and set `VITE_JAVA_API_URL=http://localhost:8080`. Restart Vite after changing the environment file. For the deployed frontend, set the same variable in its build environment to the deployed Java API URL.
 
