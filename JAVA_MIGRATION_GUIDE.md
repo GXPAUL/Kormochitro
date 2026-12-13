@@ -106,17 +106,27 @@ We are intentionally using basic Java syntax. There is no Lombok, Java record, S
 
 The database HTTP client uses Spring's `JdkClientHttpRequestFactory` with Java's modern HTTP client. This is important because the default `RestTemplate` request factory uses `HttpURLConnection`, which does not support HTTP PATCH. Notification read updates and team skill updates use PATCH, so this client supports those operations.
 
-## Important current limitation
+## Current migration status
 
-This is the first migration slice, not a complete Java replacement. The frontend adapter can send task-distribution and portfolio requests through Java when `VITE_JAVA_API_URL` is configured. The deployed site has not been switched to a hosted Java backend yet. Workspace reads, assignment creation, task creation, team operations, assignment lookup, task distribution, evidence submission, peer review, teacher decisions, handovers, progress updates, roster import, skill updates and notification read updates can run through Java when the API URL is configured. The database continues enforcing its existing transactional rules and row-level security. Assignment lookup, team creation and joining, flexible task creation, extra tasks, task parts, task-plan creation and rebalancing, task release and reassignment, peer reviews, teacher decisions, progress entries and handover requests now have dedicated Java endpoints and Java input validation; their existing database functions still enforce ownership, team membership, task state and atomic writes. Supabase's browser SDK still handles sign-in/session storage and student registration; private file uploads and cleanup are routed through Java, while Supabase Storage remains the underlying private file store.
+This branch now contains a broad Java backend implementation, not just the first migration slice.
 
-Next migration work:
+When `VITE_JAVA_API_URL` is configured, the frontend adapter routes its backend operations through named Java endpoints. The Java API covers authentication login and registration, workspace loading, assignment and team operations, task planning and actions, roster import, evidence upload and submission, peer review, teacher decisions, task distribution preview, portfolio summaries, skill updates and notification updates.
 
-1. Configure and deploy the Java service, then enable `VITE_JAVA_API_URL` for the frontend.
-2. Move student-ID login and registration helper logic into a Java-backed flow while retaining Supabase Auth.
-3. Move private file upload and cleanup through Java if the deployment supports multipart requests.
-4. Add end-to-end tests for account, team, task, review, submission and teacher report flows.
-5. The frontend no longer has a generic RPC gateway; all connected operations use named Java endpoints.
-6. Complete student and teacher acceptance tests before switching the deployed frontend.
+The browser still uses Supabase Auth to keep and refresh its session, and Supabase Realtime remains the notification channel. This is intentional; those browser responsibilities do not need to be duplicated in Java.
 
-Keep the existing Supabase migrations and database functions until each corresponding Java integration is tested. Do not disable RLS to make the Java code easier.
+Java now performs request validation, feature orchestration and selected application calculations. PostgreSQL remains responsible for the underlying tables, RLS policies and many protected transactional writes. Java calls the specific database functions required by each service using the signed-in user's token. The generic public `/api/rpc/{functionName}` gateway has been removed.
+
+Private evidence file upload and removal are routed through Java, while Supabase Storage remains the private file store. The saved task-distribution operation still uses its protected database function; Java provides the non-saving preview algorithm.
+
+### What remains
+
+1. Continue reviewing the remaining JavaScript-side derived application logic and decide which parts genuinely belong on the server. Do not move UI-only formatting or calculations just to increase the Java percentage.
+2. Preserve PostgreSQL RLS and transaction checks. Only replace a database function when the Java alternative can preserve the same ownership, role, task-state and atomicity protections.
+3. Add end-to-end acceptance tests for the real account, assignment, team, task, review, submission and teacher-portfolio flows.
+4. Deploy the Java backend and configure the frontend's `VITE_JAVA_API_URL` only after the hosting setup and acceptance tests are ready.
+
+### Learning the code
+
+The companion [JAVA_LEARNING_GUIDE.md](JAVA_LEARNING_GUIDE.md) follows the actual classes and request paths in this branch. It explains the controllers, services, Supabase integration, Java concepts and the remaining database boundary in beginner-friendly language.
+
+Keep the existing Supabase migrations and database functions until their replacements, if any, have been implemented and tested. Do not disable RLS to make the Java code easier.
