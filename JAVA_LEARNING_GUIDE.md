@@ -392,6 +392,7 @@ The workspace service loads the user's allowed records and passes the mapped wor
 - Teacher attention alerts for overdue tasks, stalled work and slow reviews.
 - Assignment report rows, including first-time completion, on-time completion, reviews given and attention flags.
 - Per-team counts for accepted, in-progress, in-review and pending tasks.
+- Assignment-card totals for teams, students, total tasks and completed tasks.
 - The signed-in student's open tasks, near-deadline/overdue tasks and first-time acceptance percentage.
 
 The same report rows feed the teacher's student-record summary. In connected mode, the student dashboard uses Java's open/accepted task lists, and the team page uses Java's status counts. The local demo keeps its JavaScript calculations.
