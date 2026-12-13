@@ -75,7 +75,7 @@ Check the backend at `http://localhost:8080/api/health`.
 
 GitHub Pages hosts only the static frontend. The Spring Boot API must run on a Docker-capable backend host. See [DEPLOYMENT.md](DEPLOYMENT.md) for the Dockerfile, server environment variables, GitHub Actions variable and deployment steps.
 
-Before using saved Java task distribution, confirm the Supabase migration `20261213060000_java_generated_task_distribution.sql` is applied. The committed migration is not automatically applied to the remote project.
+The Java task-distribution migration `20261213142441_java_generated_task_distribution.sql` has been applied to the configured Supabase project and verified as migration version `20261213142441`. A separate Supabase project must apply the migration independently.
 
 ## Project guides
 
